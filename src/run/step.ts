@@ -31,6 +31,7 @@ import type { Archiver } from "../system/Archiver.ts";
 import type { Branches } from "../system/Branches.ts";
 import type { Disk } from "../system/Disk.ts";
 import type { Git } from "../system/Git.ts";
+import { Places } from "../system/Places.ts";
 import { Place } from "../system/Place.ts";
 import { Settings } from "../system/Settings.ts";
 import { Store } from "../store/Store.ts";
@@ -53,6 +54,7 @@ export type StepServices =
   | ReposEnv
   | CloudEvictor
   | GuardProbes
+  | Places
   | Surveyed;
 
 // A tool's failure; verifying turns it into a reason not to run.
@@ -154,7 +156,9 @@ const verifyWith = (driver: Driver, step: Step, spec: DriverStepSpec, now: Epoch
     if (outside !== null) return stopFor(outside);
     const map = yield* (yield* Surveyed).ownership(yield* scopeOfRun(step));
     const sheltered = { home, running: yield* runningNow };
-    const refused = refusal(action, map, sheltered) ?? (yield* realRefusal(action, sheltered));
+    const { mediumOf } = yield* Places;
+    const refused =
+      refusal(action, map, sheltered, mediumOf) ?? (yield* realRefusal(action, sheltered));
     if (refused !== null) return stopFor(refused);
     const verdict = yield* driver.verify(action, { ...sheltered, map, attended: attendedOf(step) });
     if (verdict._tag === "Go") return verdict.leftOut ?? [];

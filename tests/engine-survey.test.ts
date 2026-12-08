@@ -25,6 +25,7 @@ import { type Sized, Walker } from "../src/engine/walker.ts";
 import { noEvictor, noReposEnv } from "./support/engine.ts";
 import { guardCoverage, onLayer } from "./support/guardStops.ts";
 import { at, HOME, lib, NOW } from "./support/constants.ts";
+import { localTable } from "../src/system/Places.ts";
 
 const slackApp = AbsolutePath.make("/Applications/Slack.app");
 const slackBundle: InstalledBundle = {
@@ -80,10 +81,25 @@ const world = Layer.mergeAll(
   AppInventory.fixed({ bundles: [slackBundle, slackHelper], complete: true }),
   Host.fixed({
     home: HOME,
-    answers: {
-      "pnpm store path": `${lib("pnpm/store/v10")}\n`,
-      "/sbin/mount":
-        "/dev/disk3s5 on /System/Volumes/Data (apfs, local)\ndevices on /Users/test/Library/Developer/CoreDevice/DeviceFS (devicefs, local)\n",
+    answers: { "pnpm store path": `${lib("pnpm/store/v10")}\n` },
+    // The data volume, and CoreDevice's DeviceFS mounted in the home folder.
+    table: {
+      ...localTable(HOME),
+      mounts: [
+        ...localTable(HOME).mounts,
+        {
+          device: "/dev/disk3s5",
+          path: AbsolutePath.make("/System/Volumes/Data"),
+          fsType: "apfs",
+          flags: ["local"],
+        },
+        {
+          device: "devices",
+          path: lib("Developer/CoreDevice/DeviceFS"),
+          fsType: "devicefs",
+          flags: ["local"],
+        },
+      ],
     },
     folders: {
       [lib("Caches")]: ["com.tinyspeck.slackmacgap", "com.vendor.gone", "com.apple.Safari"],

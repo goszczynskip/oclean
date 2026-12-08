@@ -87,11 +87,17 @@ export interface SkippedLines {
 }
 
 // "Docker: daemon not running": the drivers that are installed but measured
-// nothing; with `all`, the ones not installed too.
+// nothing; with `all`, the ones not installed too. Then the places no walk went into or that could
+// not be read ("/Users/me/OrbStack is a VM share (OrbStack, nfs): no driver works there"), always.
 export const skippedLines = (view: MeasureView, all: boolean): SkippedLines => {
   const rows = (view.skippedDrivers ?? []).map((skipped) => skippedRow(skipped));
+  const places = (view.skippedPlaces ?? []).map((place): SkippedRow => ({
+    driver: "",
+    text: `${place.path} ${place.reason}`,
+    installed: true,
+  }));
   return {
-    shown: rows.filter((row) => all || row.installed),
+    shown: [...rows.filter((row) => all || row.installed), ...places],
     notInstalled: rows.filter((row) => !row.installed).length,
   };
 };

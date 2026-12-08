@@ -123,6 +123,7 @@ const measurement = (owners: ReadonlyArray<MeasuredOwner>): Measurement => ({
   phases: [],
   conflicts: [],
   skippedDrivers: [],
+  skippedPlaces: [],
   machine: MACHINE,
   items: [],
   owners,

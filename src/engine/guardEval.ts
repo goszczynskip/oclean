@@ -7,6 +7,8 @@ import {
   processBlocker as blockingProcess,
   simulatorBlocker,
 } from "../domain/blocker.ts";
+import type { MediumAt } from "../domain/medium.ts";
+import { sameMedium } from "./mediumGuard.ts";
 import type { AbsolutePath, BundleId, EpochSeconds } from "../domain/primitives.ts";
 import { decide, fail, type Guard, pass, type Probe, unknown } from "./guard.ts";
 import type { OwnershipMap } from "./ownership.ts";
@@ -81,6 +83,8 @@ export interface GuardProbesApi {
     paths: ReadonlyArray<AbsolutePath>,
   ) => Effect.Effect<ReadonlyArray<AbsolutePath> | null>;
   readonly bootedSimulators: Effect.Effect<number | null>;
+  // The path's medium by the mount table as it is now (system/Places.ts mediumNow).
+  readonly medium: (path: AbsolutePath) => Effect.Effect<MediumAt | null>;
 }
 
 export class GuardProbes extends Context.Service<GuardProbes, GuardProbesApi>()(
@@ -370,6 +374,7 @@ export const evaluate = (guard: Guard, context: GuardContext) =>
       // Attended, the effect asks for the password itself (Finder does).
       AdminRequired: ({ reason }) =>
         Effect.succeed(context.attended ? pass : fail(`needs an administrator: ${reason}`)),
+      SameMedium: ({ places }) => sameMedium(probes, places),
     });
   });
 

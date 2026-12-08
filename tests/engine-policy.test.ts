@@ -16,6 +16,7 @@ import { exclusiveChoice, preselectOf, withModes } from "../src/engine/modes.ts"
 import { ownTallies, resolveOwnership } from "../src/engine/ownership.ts";
 import { alternatives, reclaimable } from "../src/engine/reclaim.ts";
 import { at, HOME, NOW } from "./support/constants.ts";
+import { localPlaces } from "../src/system/Places.ts";
 
 const DAY = 86_400;
 
@@ -176,11 +177,20 @@ describe("refusal", () => {
       ...base,
       effect: { _tag: "ReportOnly", hint: "swap", open: null },
     };
-    assert.equal(refusal(notice, map, { home: HOME, running: [] }), null);
+    assert.equal(
+      refusal(notice, map, { home: HOME, running: [] }, localPlaces(HOME).mediumOf),
+      null,
+    );
     const trash: ActionProposal = { ...base, effect: { _tag: "Trash", paths: [vm] } };
-    assert.match(refusal(trash, map, { home: HOME, running: [] }) ?? "", /inside \/private/);
+    assert.match(
+      refusal(trash, map, { home: HOME, running: [] }, localPlaces(HOME).mediumOf) ?? "",
+      /inside \/private/,
+    );
     const stranger = { ...notice, owner: slack };
-    assert.match(refusal(stranger, map, { home: HOME, running: [] }) ?? "", /not owned by Slack/);
+    assert.match(
+      refusal(stranger, map, { home: HOME, running: [] }, localPlaces(HOME).mediumOf) ?? "",
+      /not owned by Slack/,
+    );
   });
 });
 

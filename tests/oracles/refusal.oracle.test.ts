@@ -12,6 +12,7 @@ import type { Claim } from "../../src/engine/claim.ts";
 import { ActionId, ActionKind, DriverId, OwnerKey } from "../../src/engine/ids.ts";
 import { resolveOwnership } from "../../src/engine/ownership.ts";
 import { refusal } from "../../src/engine/refusal.ts";
+import { localPlaces } from "../../src/system/Places.ts";
 
 const HOME = AbsolutePath.make("/h");
 const PATHS = [
@@ -272,7 +273,10 @@ oracleProperty<RefusalHistory, null>({
       claimsOf(plan),
       DRIVERS.map((id) => DriverId.make(id)),
     );
-    observe("refusal", refusal(proposalOf(plan), map, { home: HOME, running: [] }));
+    observe(
+      "refusal",
+      refusal(proposalOf(plan), map, { home: HOME, running: [] }, localPlaces(HOME).mediumOf),
+    );
   }),
   check: (plan, observations): Verdict => {
     const thrown = thrownVerdict(observations);

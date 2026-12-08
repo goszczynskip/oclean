@@ -174,6 +174,7 @@ const measured = (extra: Partial<MeasureView> = {}): MeasureView => ({
   lastPhases: [],
   conflicts: [],
   skippedDrivers: [],
+  skippedPlaces: [],
   machine: { id: "mac", label: "Mac" },
   tools: [],
   ...extra,
@@ -249,6 +250,18 @@ describe("skipped drivers", () => {
     assert.equal(some.notInstalled, 2);
     assert.equal(skippedLines(view, true).shown.length, 3);
     assert.deepEqual(skippedLines(measured(), false), { shown: [], notInstalled: 0 });
+  });
+
+  test("a place no walk went into is always shown, with why", () => {
+    const reason = "is a VM share (OrbStack, nfs): no driver works there";
+    const lines = skippedLines(
+      measured({ skippedPlaces: [{ path: "/Users/me/OrbStack", reason }] }),
+      false,
+    );
+    assert.deepEqual(
+      lines.shown.map((row) => row.text),
+      [`/Users/me/OrbStack ${reason}`],
+    );
   });
 });
 

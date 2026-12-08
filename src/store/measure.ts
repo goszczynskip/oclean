@@ -32,6 +32,11 @@ const insertSurvey = (db: Tx, id: number, measurement: Measurement) => {
       .values({ snapshotId: id, ...skipped })
       .run();
   }
+  for (const skipped of measurement.skippedPlaces) {
+    db.insert(surveyTables.measureSkippedPlace)
+      .values({ snapshotId: id, ...skipped })
+      .run();
+  }
 };
 
 const insertRows = (db: Tx, id: number, measurement: Measurement) => {
@@ -109,6 +114,12 @@ const rowsOf = (db: Db, id: number) => ({
     .where(eq(surveyTables.measureSkippedDriver.snapshotId, id))
     .orderBy(surveyTables.measureSkippedDriver.driver)
     .all(),
+  skippedPlaces: db
+    .select()
+    .from(surveyTables.measureSkippedPlace)
+    .where(eq(surveyTables.measureSkippedPlace.snapshotId, id))
+    .orderBy(surveyTables.measureSkippedPlace.path)
+    .all(),
 });
 
 // How long the newest snapshots took, in seconds, the newest first.
@@ -133,7 +144,10 @@ const newestMeasurement = (db: Db) => {
     .limit(1)
     .get();
   if (snapshot === undefined) return null;
-  const { entries, projects, phases, conflicts, skippedDrivers } = rowsOf(db, snapshot.id);
+  const { entries, projects, phases, conflicts, skippedDrivers, skippedPlaces } = rowsOf(
+    db,
+    snapshot.id,
+  );
   const volume =
     snapshot.volumeTotal === null || snapshot.volumeAvailable === null
       ? null
@@ -179,6 +193,7 @@ const newestMeasurement = (db: Db) => {
       label,
       installed,
     })),
+    skippedPlaces: skippedPlaces.map(({ path, reason }) => ({ path, reason })),
     machine: machineOf(db, snapshot.machineId),
     tools: toolsOf(db, snapshot.id),
     recentDurations: recentDurations(db),

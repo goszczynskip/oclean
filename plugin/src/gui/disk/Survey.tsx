@@ -114,12 +114,13 @@ export const Decisions = (props: { view: MeasureView }) => (
   </Show>
 );
 
+// Drivers that measured nothing, and places no walk went into or could not read.
 export const SkippedDrivers = (props: { view: MeasureView }) => {
   const [all, setAll] = createSignal(false);
   const lines = () => skippedLines(props.view, all());
   return (
     <Show when={lines().shown.length > 0 || lines().notInstalled > 0}>
-      <div class="mc-stack" aria-label="Drivers that measured nothing">
+      <div class="mc-stack" aria-label="What was not measured">
         <For each={lines().shown}>
           {(row) => <span class="mc-small mc-faint mc-wrap">{row.text}</span>}
         </For>

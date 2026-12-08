@@ -25,7 +25,8 @@ import { Host } from "../engine/host.ts";
 import type { Platform as EnginePlatform } from "../engine/ids.ts";
 import { macAppInventory } from "../engine/macos/appInventory.ts";
 import { liveRunner, macGuardProbes } from "../engine/macos/guardProbes.ts";
-import { Drivers } from "../engine/registry.ts";
+import { Drivers, platformMedia } from "../engine/registry.ts";
+import { Places } from "../system/Places.ts";
 import { tracedDriver, tracedWalker } from "../engine/traced.ts";
 import { Walker } from "../engine/walker.ts";
 import { duWalker } from "../engine/walkerDu.ts";
@@ -79,6 +80,7 @@ const cannotTell = Layer.succeed(GuardProbes, {
   onPath: () => Effect.succeed(null),
   unsynced: () => Effect.succeed(null),
   bootedSimulators: Effect.succeed(null),
+  medium: () => Effect.succeed(null),
 });
 
 // The engine: the platform's drivers (engine/registry.ts), the machine they
@@ -149,12 +151,20 @@ const storeLayer = (place: PlaceApi, sync: boolean) => {
   return recorded.pipe(Layer.provideMerge(store));
 };
 
+// This run's places: the mount table read once, every folder read through them; only the media
+// this platform's drivers work on are walked (system/Places.ts).
+const places = Layer.unwrap(
+  Effect.map(Effect.service(Place), (place) =>
+    Places.live({ home: place.home, walked: platformMedia(process.platform as EnginePlatform) }),
+  ),
+);
+
 // The program's own system services, shared by the commands and the engine.
 const system = Layer.unwrap(
   Effect.map(Effect.service(Place), (place) =>
     Layer.mergeAll(Git.Live, Branches.Live, Disk.placed(place), Archiver.Live),
   ),
-);
+).pipe(Layer.provideMerge(places));
 
 // Closing apps as their profiles say; a confined program closes only the apps of its own home
 // (a fixture's throwaway app, Place.ts).

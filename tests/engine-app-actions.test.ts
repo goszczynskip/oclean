@@ -42,6 +42,7 @@ import {
 import { noEvictor, noReposEnv, probes } from "./support/engine.ts";
 import { HOME, lib, NOW } from "./support/constants.ts";
 import { guardCoverage, onLayer } from "./support/guardStops.ts";
+import { Places } from "../src/system/Places.ts";
 
 const applications = { "/Applications": ["Writer.app", "Reader.app", "Editor.app"] };
 const base = surveyed({ extraFolders: applications });
@@ -227,6 +228,7 @@ const execute = (
   const host = recordingHost({ "id -u": "501\n", ...answers }, ran, gone);
   const machine = Layer.mergeAll(
     host.layer,
+    Places.local(HOME),
     Walker.fixed(new Map()),
     AppInventory.fixed({ bundles: everyApp, complete: true }),
     noReposEnv,

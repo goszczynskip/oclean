@@ -186,3 +186,16 @@ export const measureSkippedDriver = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.snapshotId, table.driver] })],
 );
+
+// Places a measurement did not walk into or could not read, and why (system/Places.ts).
+export const measureSkippedPlace = sqliteTable(
+  "measure_skipped_place",
+  {
+    snapshotId: integer("snapshot_id")
+      .notNull()
+      .references(() => measureSnapshot.id, { onDelete: "cascade" }),
+    path: text("path").notNull(),
+    reason: text("reason").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.snapshotId, table.path] })],
+);

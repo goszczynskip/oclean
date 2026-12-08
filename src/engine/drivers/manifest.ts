@@ -1,6 +1,7 @@
 // One entry per driver, so a driver's facts are written once; tests/driver-manifest.test.ts holds
 // the registry to it. Importing it loads no driver code.
 import type { CategorySwitch } from "../../domain/configFile.ts";
+import type { Medium } from "../../domain/medium.ts";
 import type { KeepHook } from "../../domain/keepTarget.ts";
 import type { StepCategory } from "../../domain/step.ts";
 import { DriverId } from "../ids.ts";
@@ -51,6 +52,10 @@ export type Category = Exclude<
 export interface DriverEntry {
   readonly label: string;
   readonly category: Category;
+  // Where the bytes it works on live (domain/medium.ts): it plans and acts only there, and no walk
+  // goes into a medium no active driver names. None names Network, VmShare, Virtual, System or
+  // Unknown: a file server's, a VM's, made-up and the system's files are never scanned.
+  readonly media: ReadonlyArray<Medium>;
   // The category its stored steps show in, where it is not `category`.
   readonly stepCategory?: StepCategory;
   // A measurement shows its category only when it found something there;
@@ -85,6 +90,7 @@ export interface DriverEntry {
 const manifest = {
   docker: {
     label: "Containers",
+    media: ["Local"],
     category: "Docker",
     ownSwitch: true,
     categorySwitch: "docker",
@@ -93,6 +99,7 @@ const manifest = {
   },
   xcode: {
     label: "Xcode",
+    media: ["Local"],
     category: "DevTools",
     ownSwitch: true,
     categorySwitch: "devtools",
@@ -102,6 +109,7 @@ const manifest = {
   },
   homebrew: {
     label: "Homebrew",
+    media: ["Local"],
     category: "Homebrew",
     ownSwitch: true,
     categorySwitch: "caches",
@@ -109,6 +117,7 @@ const manifest = {
   },
   appleData: {
     label: "macOS data",
+    media: ["Local"],
     category: "AppleData",
     ownSwitch: true,
     categorySwitch: "caches",
@@ -116,6 +125,7 @@ const manifest = {
   },
   repos: {
     label: "Repositories",
+    media: ["Local"],
     category: "Repos",
     ownSwitch: true,
     categorySwitch: null,
@@ -126,6 +136,7 @@ const manifest = {
   },
   archives: {
     label: "Repository archives",
+    media: ["Local"],
     category: "Repos",
     stepCategory: "Archives",
     ownSwitch: true,
@@ -137,6 +148,7 @@ const manifest = {
   },
   packageManagers: {
     label: "Package managers",
+    media: ["Local"],
     category: "Packages",
     ownSwitch: true,
     categorySwitch: "packages",
@@ -144,6 +156,7 @@ const manifest = {
   },
   runtimes: {
     label: "Runtimes",
+    media: ["Local"],
     category: "Runtimes",
     ownSwitch: true,
     categorySwitch: "runtimes",
@@ -151,6 +164,7 @@ const manifest = {
   },
   models: {
     label: "AI models",
+    media: ["Local"],
     category: "Models",
     ownSwitch: true,
     categorySwitch: "models",
@@ -158,6 +172,7 @@ const manifest = {
   },
   devToolData: {
     label: "Developer tools' data",
+    media: ["Local"],
     category: "DevToolData",
     ownSwitch: true,
     categorySwitch: "caches",
@@ -165,6 +180,7 @@ const manifest = {
   },
   appFootprint: {
     label: "Apps",
+    media: ["Local"],
     category: "Apps",
     ownSwitch: true,
     // An app's caches and leftovers are caches; uninstalling an unused app is
@@ -179,6 +195,7 @@ const manifest = {
   },
   cloud: {
     label: "Cloud folders",
+    media: ["FileProvider", "Local"],
     category: "Cloud",
     ownSwitch: true,
     categorySwitch: null,
@@ -188,6 +205,7 @@ const manifest = {
   },
   downloads: {
     label: "Downloads",
+    media: ["Local"],
     category: "Downloads",
     shownWhenFound: true,
     ownSwitch: true,
@@ -200,6 +218,7 @@ const manifest = {
   // What nobody claimed: last, so it holds only what is left.
   residual: {
     label: "Unclaimed",
+    media: ["Local"],
     category: "Unknown",
     ownSwitch: false,
     categorySwitch: null,
@@ -245,6 +264,13 @@ export const switchedDrivers = ids.filter((id): id is SwitchedDriver => manifest
 export const alwaysShownCategories: ReadonlyArray<Category> = ids
   .filter((id) => !has("shownWhenFound")(id))
   .map((id) => manifest[id].category);
+
+// The media a driver works on; none for a driver the manifest does not know.
+export const mediaOf = (driver: string): ReadonlyArray<Medium> => driverEntry(driver)?.media ?? [];
+
+// The media these drivers work on: the only ones a walk goes into.
+export const walkedMedia = (drivers: ReadonlyArray<string>): ReadonlySet<Medium> =>
+  new Set(drivers.flatMap((driver) => mediaOf(driver)));
 
 // A driver the manifest does not know takes the generic rule.
 export const stopRulesOf = (driver: string): StopRules => driverEntry(driver)?.stops ?? allStops;

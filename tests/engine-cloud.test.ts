@@ -28,6 +28,7 @@ import { probes } from "./support/engine.ts";
 import { checkGuards, machine, proposalsOf, surveyOf } from "./support/engineWorld.ts";
 import { guardCoverage } from "./support/guardStops.ts";
 import { configFile } from "./support/world.ts";
+import { localPlaces } from "../src/system/Places.ts";
 
 const drive = at("Library/Mobile Documents/com~apple~CloudDocs");
 const oneDrive = at("Library/CloudStorage/OneDrive-Acme");
@@ -216,7 +217,7 @@ describe("File Provider domains", () => {
     assert.equal(isDue(found), true);
     assert.deepEqual(
       evictions[0]?.guards.map((guard) => guard._tag),
-      ["CloudSynced", "NoOpenHandles", "NotModifiedSince"],
+      ["CloudSynced", "NoOpenHandles", "NotModifiedSince", "SameMedium"],
     );
   });
 
@@ -310,7 +311,8 @@ describe("Sealed boundaries", () => {
       why: "",
     });
     assert.match(
-      refusal(proposal, surveyed.map, { home: HOME, running: [] }) ?? "",
+      refusal(proposal, surveyed.map, { home: HOME, running: [] }, localPlaces(HOME).mediumOf) ??
+        "",
       /cloud folder/,
     );
   });

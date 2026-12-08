@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, test } from "vitest";
-import { Effect, Exit } from "effect";
+import { Effect, Exit, Layer } from "effect";
 import { AbsolutePath } from "../src/domain/primitives.ts";
 import { SKIP_DIRS } from "../src/engine/drivers/repos/policy.ts";
 import { artifactRules } from "../src/engine/rules/repos.ts";
@@ -18,6 +18,7 @@ import { Git } from "../src/system/Git.ts";
 import { Lock } from "../src/system/Lock.ts";
 import { makeRepo, sh } from "./support/git.ts";
 import { macOnly } from "./support/macOnly.ts";
+import { Places } from "../src/system/Places.ts";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "mac-cleanup-")));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -32,7 +33,13 @@ const oldRepo = (name: string) => {
 };
 
 const live = <A, E>(effect: Effect.Effect<A, E, Git | Disk | Archiver>) =>
-  Effect.runPromise(Effect.provide(effect, [Git.Live, Disk.Live, Archiver.Live]));
+  Effect.runPromise(
+    Effect.provide(effect, [
+      Git.Live,
+      Disk.Live.pipe(Layer.provide(Places.local(AbsolutePath.make(root)))),
+      Archiver.Live,
+    ]),
+  );
 
 describe("git", () => {
   test("facts: last activity is the newest of the commit and the files git sees", async () => {

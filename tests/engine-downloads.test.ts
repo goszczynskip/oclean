@@ -161,7 +161,7 @@ describe("the downloads driver", () => {
     assert.deepEqual(report?.frees, { _tag: "Known", bytes: 100 });
     assert.deepEqual(
       report?.guards.map((guard) => guard._tag),
-      ["NotProtected", "NotCloudFolder", "NoOpenHandles", "NotModifiedSince"],
+      ["NotProtected", "NotCloudFolder", "NoOpenHandles", "NotModifiedSince", "SameMedium"],
     );
   });
 

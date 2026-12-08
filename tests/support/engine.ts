@@ -5,7 +5,7 @@
 // change them between commands. The survey is made afresh each time.
 import { Clock, Effect, Layer } from "effect";
 import { CloudEvictor } from "../../src/engine/evictor.ts";
-import { type AbsolutePath, EpochSeconds } from "../../src/domain/primitives.ts";
+import { AbsolutePath, EpochSeconds } from "../../src/domain/primitives.ts";
 import type { Driver } from "../../src/engine/driver.ts";
 import {
   AppInventory,
@@ -24,8 +24,10 @@ import { pathRules } from "../../src/engine/rules/pathRules.ts";
 import { fixedWalker, type Sized, Walker } from "../../src/engine/walker.ts";
 import { Surveyed } from "../../src/plan/surveyed.ts";
 import { Place } from "../../src/system/Place.ts";
+import { localPlaces, Places } from "../../src/system/Places.ts";
 import { Settings } from "../../src/system/Settings.ts";
 import type { RunScope } from "../../src/domain/records.ts";
+import { HOME } from "./constants.ts";
 
 export interface FakeEngine {
   drivers: ReadonlyArray<Driver>;
@@ -55,6 +57,8 @@ export const passingProbes: GuardProbesApi = {
   onPath: () => Effect.succeed(true),
   unsynced: () => Effect.succeed([]),
   bootedSimulators: Effect.succeed(0),
+  // Where everything is in a test: the one local disk of Places.local.
+  medium: (path) => Effect.succeed(localPlaces(HOME).mediumOf(path)),
 };
 
 // The guard probes as a layer: passing, but for what the test overrides.
@@ -129,6 +133,7 @@ const probesOf = (engine: FakeEngine): GuardProbesApi => ({
   get bootedSimulators() {
     return engine.probes.bootedSimulators;
   },
+  medium: (path) => engine.probes.medium(path),
 });
 
 const machineOf = (engine: FakeEngine) =>
@@ -166,7 +171,7 @@ const machineOf = (engine: FakeEngine) =>
     Layer.succeed(GuardProbes, probesOf(engine)),
     ReposEnv.layer,
     noEvictor,
-  );
+  ).pipe(Layer.provideMerge(Places.local(engine.host.home)));
 
 // A survey made afresh each time it is asked, at the test clock's time.
 const surveyedOf = Layer.effect(
@@ -176,7 +181,7 @@ const surveyedOf = Layer.effect(
     const place = yield* Place;
     const { home } = place;
     const machine = yield* Effect.context<
-      Drivers | Walker | Host | AppInventory | ReposEnv | CloudEvictor
+      Drivers | Walker | Host | AppInventory | ReposEnv | CloudEvictor | Places
     >();
     const contextAt = (scope: RunScope) =>
       Effect.map(Clock.currentTimeMillis, (millis) => ({

@@ -1,6 +1,7 @@
 // Reads only. A run over a project or worktree plans only what the repos drivers propose: they know
 // the scope; the others look at the whole machine.
 // Laws: tests/oracles/ownership.oracle.test.ts (O3: an equal tie is never planned)
+import { Places } from "../system/Places.ts";
 import { Effect } from "effect";
 import type { Config } from "../domain/config.ts";
 import { actionKey } from "../domain/keepTarget.ts";
@@ -75,5 +76,8 @@ export const planSteps = (given: PlanContext) =>
     const found = yield* (yield* Surveyed).survey(scope);
     const { config } = yield* Settings;
     const holds = yield* (yield* Store).activeHolds(given.now);
-    return plannedFrom(found, config, holds, scope);
+    const planned = plannedFrom(found, config, holds, scope);
+    // Where no walk went, or what could not be read (system/Places.ts).
+    const places = yield* (yield* Places).skipped;
+    return { ...planned, skipped: [...planned.skipped, ...places] } satisfies Planned;
   });

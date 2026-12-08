@@ -34,6 +34,7 @@ import { Store } from "../src/store/Store.ts";
 import { configFile } from "./support/world.ts";
 import { noEvictor } from "./support/engine.ts";
 import { makeRepo, sh } from "./support/git.ts";
+import { Places } from "../src/system/Places.ts";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "mac-cleanup-submodule-")));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -87,7 +88,7 @@ const surveyed = async () => {
       Settings.layer(configPath).pipe(Layer.provide(ConfigFiles.Live), Layer.provide(Place.layer)),
       Place.layer,
       Store.layer(":memory:"),
-      Disk.Live,
+      Disk.Live.pipe(Layer.provide(Places.local(AbsolutePath.make(root)))),
       Git.Live,
       Branches.Live,
       Archiver.Live,
@@ -100,7 +101,7 @@ const surveyed = async () => {
       AppInventory.fixed({ bundles: [], complete: true }),
       ReposEnv.layer.pipe(Layer.provide(services)),
       noEvictor,
-    );
+    ).pipe(Layer.provideMerge(Places.local(AbsolutePath.make(root))));
     // Long after the last commit: both are idle past every threshold.
     const now = EpochSeconds.make(Math.floor(old.getTime() / 1000) + 400 * 86_400);
     return await Effect.runPromise(

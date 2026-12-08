@@ -32,6 +32,7 @@ import { resolveOwnership } from "../src/engine/ownership.ts";
 import type { Outcome } from "../src/system/exec.ts";
 import { HOME } from "./support/constants.ts";
 import { exited } from "./support/outcomes.ts";
+import { localPlaces, Places } from "../src/system/Places.ts";
 
 // A folder that is there: lsof is asked only about what is.
 const path = AbsolutePath.make(mkdtempSync(join(tmpdir(), "mac-cleanup-probes-")));
@@ -58,7 +59,9 @@ const judge = (
     }).pipe(
       Effect.provide(
         macGuardProbes(runner(answers)).pipe(
-          Layer.provide(AppInventory.fixed({ bundles: [], complete: true })),
+          Layer.provide(
+            Layer.merge(AppInventory.fixed({ bundles: [], complete: true }), Places.local(HOME)),
+          ),
         ),
       ),
     ),
@@ -120,6 +123,7 @@ describe("guard probes", () => {
       ).pipe(
         Effect.provide(
           macGuardProbes(runner({ "/usr/bin/mdfind": exited("") })).pipe(
+            Layer.provide(Places.local(HOME)),
             Layer.provide(AppInventory.fixed({ bundles: [], complete: false })),
           ),
         ),
@@ -268,7 +272,9 @@ describe("guard probes", () => {
       }).pipe(
         Effect.provide(
           macGuardProbes(runner({})).pipe(
-            Layer.provide(AppInventory.fixed({ bundles: [], complete: true })),
+            Layer.provide(
+              Layer.merge(AppInventory.fixed({ bundles: [], complete: true }), Places.local(HOME)),
+            ),
           ),
         ),
       ),
@@ -322,10 +328,14 @@ describe("the app inventory", () => {
 
   test("finds apps and their nested bundles under readable roots, complete", async () => {
     const found = await Effect.runPromise(
-      readInventory(plutil, [
-        { path: apps, depth: 3 },
-        { path: join(roots, "missing"), depth: 2 },
-      ]),
+      readInventory(
+        plutil,
+        [
+          { path: apps, depth: 3 },
+          { path: join(roots, "missing"), depth: 2 },
+        ],
+        localPlaces(HOME),
+      ),
     );
     assert.equal(found.complete, true);
     assert.deepEqual(
@@ -342,10 +352,14 @@ describe("the app inventory", () => {
 
   test("a root that exists but cannot be read makes it incomplete", async () => {
     const found = await Effect.runPromise(
-      readInventory(plutil, [
-        { path: apps, depth: 3 },
-        { path: locked, depth: 2 },
-      ]),
+      readInventory(
+        plutil,
+        [
+          { path: apps, depth: 3 },
+          { path: locked, depth: 2 },
+        ],
+        localPlaces(HOME),
+      ),
     );
     assert.equal(found.complete, false);
   });

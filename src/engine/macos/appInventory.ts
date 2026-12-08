@@ -18,6 +18,7 @@ import {
 import type { Store } from "../../store/Store.ts";
 import type { Apps } from "../../system/Apps.ts";
 import type { Settings } from "../../system/Settings.ts";
+import { failed, Places, type PlacesApi } from "../../system/Places.ts";
 import { detailsOf, launchAgentsOf, policyNow } from "./appDetails.ts";
 import { AppGroupId, TeamId } from "../ids.ts";
 import type { Runner } from "./guardProbes.ts";
@@ -71,21 +72,27 @@ const errorCode = (cause: unknown) =>
   typeof cause === "object" && cause !== null && "code" in cause ? String(cause.code) : "unknown";
 
 // The *.app bundles under a root, `depth` levels down; not inside a bundle,
-// a Wrapper (an iOS app's outer folder counts) or the Trash. Null when the
-// root exists but cannot be read.
-const appsUnder = async (root: string, depth: number): Promise<ReadonlyArray<string> | null> => {
-  let names: Array<string>;
-  try {
-    names = await readdir(root);
-  } catch (cause) {
-    return errorCode(cause) === "ENOENT" ? [] : null;
-  }
+// a Wrapper (an iOS app's outer folder counts) or the Trash, nor on a medium no driver works on
+// (system/Places.ts). Null when the root exists but cannot be read.
+const appsUnder = async (
+  places: PlacesApi,
+  root: string,
+  depth: number,
+): Promise<ReadonlyArray<string> | null> => {
+  const listed = await places.tryList(root);
+  if (failed(listed)) return listed.failed === "ENOENT" ? [] : null;
   const found: Array<string> = [];
-  for (const name of names) {
+  for (const { name } of listed) {
     const path = join(root, name);
     if (name.endsWith(".app")) found.push(path);
-    else if (depth > 1 && name !== "Wrapper" && name !== ".Trash" && (await isDir(path))) {
-      found.push(...((await appsUnder(path, depth - 1)) ?? []));
+    else if (
+      depth > 1 &&
+      name !== "Wrapper" &&
+      name !== ".Trash" &&
+      places.enters(path) &&
+      (await isDir(path))
+    ) {
+      found.push(...((await appsUnder(places, path, depth - 1)) ?? []));
     }
   }
   return found;
@@ -216,10 +223,10 @@ export interface AppRoot {
   readonly depth: number;
 }
 
-export const readInventory = (run: Runner, roots: ReadonlyArray<AppRoot>) =>
+export const readInventory = (run: Runner, roots: ReadonlyArray<AppRoot>, places: PlacesApi) =>
   Effect.gen(function* () {
     const listed = yield* Effect.forEach(roots, ({ path, depth }) =>
-      Effect.promise(() => appsUnder(path, depth)),
+      Effect.promise(() => appsUnder(places, path, depth)),
     );
     const apps = [...new Set(listed.flatMap((one) => one ?? []))];
     const bundles = yield* Effect.forEach(apps, (app) => bundleOf(run, app), {
@@ -281,7 +288,8 @@ export const macAppInventory = (run: Runner, home: string, confined = false) =>
     AppInventory,
     Effect.gen(function* () {
       const context = yield* Effect.context<Apps | Settings | Store>();
-      const inventory = yield* Effect.cached(readInventory(run, appRoots(home, confined)));
+      const places = yield* Places;
+      const inventory = yield* Effect.cached(readInventory(run, appRoots(home, confined), places));
       const launchAgents = yield* Effect.cached(launchAgentsOf(run, home));
       return {
         inventory,

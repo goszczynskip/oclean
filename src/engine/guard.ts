@@ -4,6 +4,7 @@
 // Laws: tests/oracles/guards.oracle.test.ts (G1: only Pass lets an action run)
 // oxlint-disable no-redeclare -- a schema and its type share one name, as Effect does.
 import { Schema } from "effect";
+import { Medium } from "../domain/medium.ts";
 import { AbsolutePath, BundleId, EpochSeconds, NonNegativeInt } from "../domain/primitives.ts";
 import type { Blocker } from "../domain/blocker.ts";
 import { AppGroupId, TeamId } from "./ids.ts";
@@ -61,6 +62,14 @@ export const Guard = Schema.Union([
   Schema.TaggedStruct("NoBootedSimulator", {}),
   // Needs an administrator: never runs unattended; the UI says why.
   Schema.TaggedStruct("AdminRequired", { reason: Schema.String }),
+  // Law M4: each path is on the medium and mount it was planned on (domain/medium.ts); unmounted,
+  // remounted or moved to another disk since, the step stops. The engine adds it to every proposal
+  // that acts.
+  Schema.TaggedStruct("SameMedium", {
+    places: Schema.NonEmptyArray(
+      Schema.Struct({ path: AbsolutePath, medium: Medium, mount: Schema.NullOr(AbsolutePath) }),
+    ),
+  }),
 ]);
 export type Guard = typeof Guard.Type;
 

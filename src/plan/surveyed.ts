@@ -16,6 +16,7 @@ import { Drivers } from "../engine/registry.ts";
 import { pathRules } from "../engine/rules/pathRules.ts";
 import { Walker } from "../engine/walker.ts";
 import { Place, realOf } from "../system/Place.ts";
+import type { Places } from "../system/Places.ts";
 import { Settings } from "../system/Settings.ts";
 import { once } from "../system/once.ts";
 import type { RunScope } from "../domain/records.ts";
@@ -27,7 +28,7 @@ export interface SurveyedApi {
 
 export const OWNERSHIP_MS = 60_000;
 
-type Machine = Drivers | Walker | Host | AppInventory | ReposEnv | CloudEvictor;
+type Machine = Drivers | Walker | Host | AppInventory | ReposEnv | CloudEvictor | Places;
 
 interface Known {
   readonly at: number;

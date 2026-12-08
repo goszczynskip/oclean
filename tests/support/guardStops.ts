@@ -137,6 +137,18 @@ const failing = (guard: Guard, step: ReadonlyArray<Guard>, env: VerifyEnv): Fail
     CloudSynced: ({ paths }) => answering({ unsynced: () => Effect.succeed([paths[0]]) }),
     NoBootedSimulator: () => answering({ bootedSimulators: Effect.succeed(1) }),
     AdminRequired: () => ({ probes: base, context: { ...context, attended: false } }),
+    SameMedium: ({ places }) =>
+      answering({
+        medium: () =>
+          Effect.succeed({
+            medium: places[0].medium === "VmShare" ? "Local" : "VmShare",
+            mount: places[0].mount,
+            place: places[0].mount,
+            fsType: "nfs",
+            label: "OrbStack",
+            readOnly: false,
+          }),
+      }),
   });
 };
 

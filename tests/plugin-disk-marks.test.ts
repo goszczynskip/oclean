@@ -224,6 +224,7 @@ const view = (purgeable: number): MeasureView => ({
   lastPhases: [],
   conflicts: [],
   skippedDrivers: [],
+  skippedPlaces: [],
   machine: { id: "mac", label: "Mac" },
   tools: [],
 });

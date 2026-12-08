@@ -13,6 +13,7 @@ import { ownerOf, ownerTallies, ownTallies, resolveOwnership } from "../src/engi
 import type { Sized } from "../src/engine/walker.ts";
 import { AbsolutePath } from "../src/domain/primitives.ts";
 import { at, HOME, measured } from "./support/constants.ts";
+import { localPlaces } from "../src/system/Places.ts";
 
 // `who` is "<driver>/<owner key>".
 const claim = (
@@ -218,7 +219,12 @@ describe("refusal", () => {
 
   test("an owner may trash what it owns", () => {
     assert.equal(
-      refusal(trash("appFootprint", "slack", cache), map, { home: HOME, running: [] }),
+      refusal(
+        trash("appFootprint", "slack", cache),
+        map,
+        { home: HOME, running: [] },
+        localPlaces(HOME).mediumOf,
+      ),
       null,
     );
   });
@@ -228,21 +234,29 @@ describe("refusal", () => {
       trash("residual", "unclaimed", AbsolutePath.make(`${drive}/big.mov`)),
       map,
       { home: HOME, running: [] },
+      localPlaces(HOME).mediumOf,
     );
     assert.match(why ?? "", /cloud folder/);
   });
 
   test("nothing may trash a folder holding another owner's claim", () => {
-    const why = refusal(trash("residual", "unclaimed", at("Library")), map, {
-      home: HOME,
-      running: [],
-    });
+    const why = refusal(
+      trash("residual", "unclaimed", at("Library")),
+      map,
+      { home: HOME, running: [] },
+      localPlaces(HOME).mediumOf,
+    );
     assert.match(why ?? "", /holds/);
   });
 
   test("nothing may trash the home folder or a critical root, even its owner", () => {
     assert.notEqual(
-      refusal(trash("residual", "unclaimed", HOME), map, { home: HOME, running: [] }),
+      refusal(
+        trash("residual", "unclaimed", HOME),
+        map,
+        { home: HOME, running: [] },
+        localPlaces(HOME).mediumOf,
+      ),
       null,
     );
   });

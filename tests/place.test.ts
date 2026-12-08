@@ -10,7 +10,7 @@ import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, test } from "vitest";
 import { promisify } from "node:util";
-import { Effect, Exit } from "effect";
+import { Effect, Exit, Layer } from "effect";
 import { AbsolutePath, Bytes } from "../src/domain/primitives.ts";
 import type { ActionProposal } from "../src/engine/action.ts";
 import { confinedRefusal } from "../src/engine/confinement.ts";
@@ -18,6 +18,7 @@ import { Host } from "../src/engine/host.ts";
 import { ActionId, ActionKind, DriverId, OwnerKey } from "../src/engine/ids.ts";
 import { moveToFolder } from "../src/system/folderTrash.ts";
 import { mayChange, Place, placeOf, readPlace } from "../src/system/Place.ts";
+import { Places } from "../src/system/Places.ts";
 
 const run = promisify(execFile);
 const scratch = mkdtempSync(join(tmpdir(), "mac-cleanup-place-"));
@@ -108,7 +109,11 @@ describe("the confined Trash", () => {
     const trashed = Effect.gen(function* () {
       return yield* (yield* Host).trash([target]);
     });
-    const outcome = await Effect.runPromise(trashed.pipe(Effect.provide(Host.placed(place))));
+    const outcome = await Effect.runPromise(
+      trashed.pipe(
+        Effect.provide(Host.placed(place).pipe(Layer.provide(Places.local(place.home)))),
+      ),
+    );
     assert.deepEqual(outcome.moved, [target]);
     assert.equal(readFileSync(join(folder, "logs"), "utf8"), "c/logs");
   });

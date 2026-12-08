@@ -29,6 +29,7 @@ import { makeWorld, START, WORKSPACE, type World } from "./world.ts";
 import { noEvictor, probes } from "./engine.ts";
 import { fixture } from "./fixtures.ts";
 import type { GuardCoverage } from "./guardStops.ts";
+import { Places } from "../../src/system/Places.ts";
 
 export type Env = Awaited<ReturnType<typeof makeWorld>>;
 
@@ -99,7 +100,9 @@ export const machine = (env: Env, given: Machine = {}) =>
     AppInventory.fixed({ bundles: [], complete: true }),
     probes(),
     // Fresh: the world's own env is built from the same layer.
-    Layer.fresh(ReposEnv.layer).pipe(Layer.provide(recordingArchiver(env.world))),
+    Layer.fresh(ReposEnv.layer).pipe(
+      Layer.provide(Layer.merge(recordingArchiver(env.world), Places.local(HOME))),
+    ),
     noEvictor,
   );
 

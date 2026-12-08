@@ -10,15 +10,17 @@ import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, rename, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 import { afterAll, beforeAll, describe, test } from "vitest";
 import { AbsolutePath, EpochSeconds } from "../src/domain/primitives.ts";
 import { Host } from "../src/engine/host.ts";
 import { newestChange, newestChangeOrMove, newestFolderChange } from "../src/engine/newest.ts";
 import { lastUses } from "../src/engine/drivers/shared/lastUsed.ts";
 import { macOnly } from "./support/macOnly.ts";
+import { localPlaces, Places } from "../src/system/Places.ts";
 
 let root = "";
+const local = localPlaces(AbsolutePath.make("/"));
 const LONG_AGO = new Date("2001-01-01T00:00:00Z");
 const nowSeconds = () => EpochSeconds.make(Math.floor(Date.now() / 1000));
 
@@ -26,7 +28,7 @@ const changedSince = (path: string, since: number) =>
   Effect.runPromise(
     Effect.gen(function* () {
       return yield* (yield* Host).changedSince(AbsolutePath.make(path), EpochSeconds.make(since));
-    }).pipe(Effect.provide(Host.live)),
+    }).pipe(Effect.provide(Host.live.pipe(Layer.provide(Places.local(AbsolutePath.make("/")))))),
   );
 
 beforeAll(async () => {
@@ -46,7 +48,7 @@ describe("law C1: changed since", () => {
     await rename(elsewhere, moved);
     const hourAgo = nowSeconds() - 3600;
     const content = await Effect.runPromise(
-      newestChange(AbsolutePath.make(moved), { entries: 10, depth: 2, timeMs: 1000 }),
+      newestChange(local, AbsolutePath.make(moved), { entries: 10, depth: 2, timeMs: 1000 }),
     );
     assert.ok(content !== null && content < hourAgo, "its content is as old as it was");
     assert.equal(await changedSince(moved, hourAgo), true);
@@ -71,7 +73,7 @@ describe("law C1: changed since", () => {
     await mkdir(big);
     await Promise.all(Array.from({ length: 5 }, (_, n) => writeFile(join(big, `f${n}`), "x")));
     const over = await Effect.runPromise(
-      newestChangeOrMove(AbsolutePath.make(big), { entries: 3, depth: 2, timeMs: 1000 }),
+      newestChangeOrMove(local, AbsolutePath.make(big), { entries: 3, depth: 2, timeMs: 1000 }),
     );
     assert.equal(over, null);
   });
@@ -90,7 +92,11 @@ describe("law C2: a downloaded file is told", () => {
         await utimes(path, LONG_AGO, LONG_AGO);
         execFileSync("xattr", ["-w", "com.apple.quarantine", "0083;6560a2f1;Safari;", path]);
       }
-      const uses = await Effect.runPromise(lastUses(paths).pipe(Effect.provide(Host.live)));
+      const uses = await Effect.runPromise(
+        lastUses(paths).pipe(
+          Effect.provide(Host.live.pipe(Layer.provide(Places.local(AbsolutePath.make("/"))))),
+        ),
+      );
       assert.deepEqual(
         paths.filter((path) => !uses.has(path)),
         [],
@@ -114,9 +120,11 @@ describe("law C3: a stamped future is no change", () => {
     await utimes(png, stamped, stamped);
     const after = nowSeconds() + 60;
     const budget = { entries: 100, depth: 8, timeMs: 1000 };
-    const exact = await Effect.runPromise(newestChange(AbsolutePath.make(container), budget));
+    const exact = await Effect.runPromise(
+      newestChange(local, AbsolutePath.make(container), budget),
+    );
     const folders = await Effect.runPromise(
-      newestFolderChange(AbsolutePath.make(container), budget),
+      newestFolderChange(local, AbsolutePath.make(container), budget),
     );
     assert.ok(exact !== null && exact <= after, `newest change ${exact} is not in the future`);
     assert.ok(folders !== null && folders <= after);

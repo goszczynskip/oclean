@@ -7,6 +7,7 @@ import { nowSeconds } from "../system/clock.ts";
 import { SKIP_DIRS } from "../engine/drivers/repos/policy.ts";
 import { Disk } from "../system/Disk.ts";
 import { Git } from "../system/Git.ts";
+import { Places } from "../system/Places.ts";
 
 export interface Folder {
   readonly path: AbsolutePath;
@@ -75,6 +76,8 @@ export const discover = (input: DiscoverInput) =>
   Effect.gen(function* () {
     const where = yield* roots(input.home);
     const found = yield* (yield* Disk).findRepos(where, SKIP_DIRS);
+    // What was not walked (another medium) or could not be read goes to the diagnostics.
+    yield* (yield* Places).skipped;
     const cutoff = (yield* nowSeconds) - input.archiveAge;
     const seen = yield* Effect.forEach(
       found.map((repo) => repo.path),

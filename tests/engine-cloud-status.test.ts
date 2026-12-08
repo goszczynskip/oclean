@@ -26,6 +26,7 @@ import type { PathStat } from "../src/engine/host.ts";
 import { macGuardProbes, type Runner } from "../src/engine/macos/guardProbes.ts";
 import { resolveOwnership } from "../src/engine/ownership.ts";
 import { HOME, lib } from "./support/constants.ts";
+import { Places } from "../src/system/Places.ts";
 
 const p = (path: string) => AbsolutePath.make(path);
 const drive = lib("Mobile Documents/com~apple~CloudDocs");
@@ -125,7 +126,9 @@ const judge = (answers: Readonly<Record<string, string>>) => {
     }).pipe(
       Effect.provide(
         macGuardProbes(runner).pipe(
-          Layer.provide(AppInventory.fixed({ bundles: [], complete: true })),
+          Layer.provide(
+            Layer.merge(AppInventory.fixed({ bundles: [], complete: true }), Places.local(HOME)),
+          ),
         ),
       ),
     ),

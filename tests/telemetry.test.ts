@@ -149,7 +149,7 @@ describe("a run's trace", () => {
           verify: [
             "driver devToolData availability",
             "driver devToolData discover",
-            { "driver devToolData verify": ["guard NotProtected"] },
+            { "driver devToolData verify": ["guard NotProtected", "guard SameMedium"] },
           ],
         },
         { act: ["driver devToolData execute"] },

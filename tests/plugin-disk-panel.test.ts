@@ -147,6 +147,7 @@ const view = (extra: Partial<MeasureView> = {}): MeasureView => ({
   lastPhases: [],
   conflicts: [],
   skippedDrivers: [],
+  skippedPlaces: [],
   machine: { id: "mac", label: "Mac" },
   tools: [],
   ...extra,

@@ -28,6 +28,7 @@ import { AppControl, type QuitOutcome, type Run } from "../src/system/AppControl
 import { resolveBlocker } from "../src/workflows/blockers.ts";
 import { at } from "./support/constants.ts";
 import { exited } from "./support/outcomes.ts";
+import { localPlaces, Places } from "../src/system/Places.ts";
 
 interface Planned {
   readonly driver: string;
@@ -244,7 +245,12 @@ describe("lsof's answers", () => {
       }).pipe(
         Effect.provide(
           macGuardProbes(runner).pipe(
-            Layer.provide(AppInventory.fixed({ bundles: [], complete: true })),
+            Layer.provide(
+              Layer.merge(
+                AppInventory.fixed({ bundles: [], complete: true }),
+                Places.local(AbsolutePath.make("/")),
+              ),
+            ),
           ),
         ),
       ),
@@ -275,13 +281,18 @@ describe("when a tree last changed", () => {
       utimesSync(root, 2_000, 2_000);
       const path = AbsolutePath.make(root);
       const small = { entries: 10, depth: 8, timeMs: 5_000 };
-      assert.equal(await Effect.runPromise(newestChange(path, small)), null);
+      assert.equal(await Effect.runPromise(newestChange(localPlaces(path), path, small)), null);
       assert.equal(
-        await Effect.runPromise(newestFolderChange(path, { ...small, entries: 100 })),
+        await Effect.runPromise(
+          newestFolderChange(localPlaces(path), path, { ...small, entries: 100 }),
+        ),
         5_000,
       );
       // Beyond even that bound it cannot tell.
-      assert.equal(await Effect.runPromise(newestFolderChange(path, small)), null);
+      assert.equal(
+        await Effect.runPromise(newestFolderChange(localPlaces(path), path, small)),
+        null,
+      );
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -296,7 +307,12 @@ describe("when a tree last changed", () => {
       }).pipe(
         Effect.provide(
           macGuardProbes(silent).pipe(
-            Layer.provide(AppInventory.fixed({ bundles: [], complete: true })),
+            Layer.provide(
+              Layer.merge(
+                AppInventory.fixed({ bundles: [], complete: true }),
+                Places.local(AbsolutePath.make("/")),
+              ),
+            ),
           ),
         ),
       ),

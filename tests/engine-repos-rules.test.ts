@@ -24,6 +24,7 @@ import { fresh, inMachine, kinds, lists, surveyed } from "./support/repos.ts";
 import { configFile, START, WORKSPACE } from "./support/world.ts";
 import { HOME } from "./support/constants.ts";
 import { sh } from "./support/git.ts";
+import { Places } from "../src/system/Places.ts";
 
 describe("artifact rules from config.json", () => {
   test("a rule of the owner's adds a language: Elixir's _build beside mix.exs", async () => {
@@ -124,7 +125,11 @@ describe("git's word first", () => {
         const products = yield* artifactsOf(env, repo);
         const unknown = yield* ignoredOf(env, repo, new Set());
         return { products, unknown };
-      }).pipe(Effect.provide(Layer.mergeAll(Git.Live, Host.live))),
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(Git.Live, Host.live).pipe(Layer.provideMerge(Places.local(HOME))),
+        ),
+      ),
     );
     assert.deepEqual(found.products, [join(repo, "cache")]);
     // uploads/ holds a tracked file: neither a build product nor unknown.

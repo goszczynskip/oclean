@@ -4,7 +4,10 @@
 // unreadable folder does not make the whole home be walked again, and nothing is walked twice.
 // The size cache keeps complete walks with the root's fingerprint (system/fingerprint.ts), reused
 // while it matches and is younger than SIZE_CACHE_DAYS.
-import { lstat, opendir, readdir } from "node:fs/promises";
+// Folders are read through the run's Places (system/Places.ts): a path of a medium no driver works
+// on is OtherDevice, never read; a root with another mount inside is walked per child folder, so
+// `du` never meets the mount (stat'ing a mount point that does not answer would hang it); a child
+// that could not be read makes the size a lower bound.
 import { join } from "node:path";
 import { Effect, Layer, Semaphore } from "effect";
 import { isAtOrUnder, overlaps } from "../domain/paths.ts";
@@ -17,6 +20,7 @@ import {
 } from "../domain/primitives.ts";
 import { execOutput, type Limits } from "../system/exec.ts";
 import { fingerprint } from "../system/fingerprint.ts";
+import { failed, Places, type PlacesApi } from "../system/Places.ts";
 import { depthBelow, parseDu } from "../system/sizeTree.ts";
 import { type Largest, type Sized, Walker } from "./walker.ts";
 
@@ -35,31 +39,22 @@ export interface SizeCacheApi {
   readonly record: (sizes: ReadonlyArray<CachedSize>) => Effect.Effect<void>;
 }
 
-const errorCode = (cause: unknown) =>
-  typeof cause === "object" && cause !== null && "code" in cause ? String(cause.code) : "unknown";
-
-const canOpen = async (path: AbsolutePath): Promise<Sized | null> => {
-  try {
-    const dir = await opendir(path);
-    await dir.close();
-    return null;
-  } catch (cause) {
-    return { _tag: "Unreadable", reason: errorCode(cause) };
-  }
-};
+const NOT_THERE = new Set(["ENOENT", "ENOTDIR"]);
 
 // What the path is before walking it; null when it can be walked.
-const probe = (path: AbsolutePath, device: number) =>
+const probe = (places: PlacesApi, path: AbsolutePath, device: number) =>
   Effect.promise(async (): Promise<Sized | null> => {
-    try {
-      const stats = await lstat(path);
-      if (stats.dev !== device) return { _tag: "OtherDevice" };
-      return stats.isDirectory() ? await canOpen(path) : null;
-    } catch (cause) {
-      return errorCode(cause) === "ENOENT"
+    if (!places.enters(path)) return { _tag: "OtherDevice" };
+    const stats = await places.tryStat(path);
+    if (failed(stats)) {
+      return NOT_THERE.has(stats.failed)
         ? { _tag: "Missing" }
-        : { _tag: "Unreadable", reason: errorCode(cause) };
+        : { _tag: "Unreadable", reason: stats.failed };
     }
+    if (stats.dev !== device) return { _tag: "OtherDevice" };
+    if (stats.kind !== "directory") return null;
+    const listed = await places.tryList(path);
+    return failed(listed) ? { _tag: "Unreadable", reason: listed.failed } : null;
   });
 
 // `partial`: the roots of the `du` walks that could not read everything; a
@@ -90,6 +85,7 @@ export const groups = (paths: ReadonlyArray<AbsolutePath>) => {
 };
 
 interface Context {
+  readonly places: PlacesApi;
   readonly device: number;
   readonly cache: SizeCacheApi;
   // The kept sizes by the fingerprint they were walked with.
@@ -136,7 +132,7 @@ const walkLeaf = (
 ) =>
   Effect.gen(function* () {
     const paths = [root, ...inner.filter((path) => path !== root)];
-    const print = yield* fingerprint(root);
+    const print = yield* fingerprint(context.places, root);
     const cached = fromCache(context, print, paths);
     if (cached !== null) return cached;
     const deepest = Math.max(depth, deepestOf(root, inner));
@@ -164,23 +160,29 @@ interface Entry {
   readonly device: number;
 }
 
-const entriesOf = (root: AbsolutePath) =>
+// What is directly inside the root a walk may read; `unread` when something there could not be
+// read (the size is a lower bound then).
+const entriesOf = (places: PlacesApi, root: AbsolutePath) =>
   Effect.promise(async () => {
-    const names = await readdir(root).catch(() => null);
+    const names = await places.list(root);
     if (names === null) return null;
+    const walkable = names
+      .map(({ name }) => join(root, name) as AbsolutePath)
+      .filter((path) => places.enters(path));
     const found = await Promise.all(
-      names.map(async (name): Promise<Entry | null> => {
-        const path = join(root, name) as AbsolutePath;
-        const stats = await lstat(path).catch(() => null);
-        if (stats === null) return null;
+      walkable.map(async (path): Promise<Entry | "unread" | null> => {
+        const stats = await places.tryStat(path);
+        if (failed(stats)) return NOT_THERE.has(stats.failed) ? null : "unread";
         const bytes = stats.blocks * BLOCK;
-        return { path, folder: stats.isDirectory(), bytes, device: stats.dev };
+        return { path, folder: stats.kind === "directory", bytes, device: stats.dev };
       }),
     );
-    const own = await lstat(root)
-      .then((stats) => stats.blocks * BLOCK)
-      .catch(() => 0);
-    return { own, entries: found.flatMap((one) => (one === null ? [] : [one])) };
+    const own = ((await places.stat(root))?.blocks ?? 0) * BLOCK;
+    return {
+      own,
+      entries: found.flatMap((one) => (one === null || one === "unread" ? [] : [one])),
+      unread: found.includes("unread"),
+    };
   });
 
 // The root per child folder (see the top): its size is its own block, its
@@ -192,7 +194,7 @@ const walkSplit = (
   depth: number,
 ): Effect.Effect<Walked> =>
   Effect.gen(function* () {
-    const listed = yield* entriesOf(root);
+    const listed = yield* entriesOf(context.places, root);
     if (listed === null) return yield* walkLeaf(context, root, inner, depth);
     const local = listed.entries.filter((entry) => entry.device === context.device);
     const files = local.filter((entry) => !entry.folder);
@@ -212,7 +214,8 @@ const walkSplit = (
     const children = folders.reduce((total, child) => total + (sizes.get(child) ?? 0), 0);
     const own = listed.own + files.reduce((total, file) => total + file.bytes, 0);
     sizes.set(root, (own + children) as Bytes);
-    return { sizes, partial: walks.flatMap((walked) => walked.partial) };
+    const partial = walks.flatMap((walked) => walked.partial);
+    return { sizes, partial: listed.unread ? [root, ...partial] : partial };
   });
 
 const walkTree = (
@@ -222,7 +225,9 @@ const walkTree = (
   depth: number,
 ): Effect.Effect<Walked> => {
   const below = inner.filter((path) => path !== root);
-  return below.length >= SPLIT_AT || deepestOf(root, below) > MAX_DEPTH
+  return below.length >= SPLIT_AT ||
+    deepestOf(root, below) > MAX_DEPTH ||
+    context.places.mountsInside(root).length > 0
     ? walkSplit(context, root, below, depth)
     : walkLeaf(context, root, below, depth);
 };
@@ -244,7 +249,7 @@ const walkGroup = (context: Context, root: AbsolutePath, inner: ReadonlyArray<Ab
 const sizeAll = (context: Context, paths: ReadonlyArray<AbsolutePath>) =>
   Effect.gen(function* () {
     const probed = yield* Effect.forEach(paths, (path) =>
-      probe(path, context.device).pipe(Effect.map((sized) => ({ path, sized }))),
+      probe(context.places, path, context.device).pipe(Effect.map((sized) => ({ path, sized }))),
     );
     const settled = probed.flatMap(({ path, sized }) =>
       sized === null ? [] : [[path, sized] as const],
@@ -270,7 +275,11 @@ const largest = (context: Context, root: AbsolutePath, depth: number, limit: num
   Effect.gen(function* () {
     const earlier = context.walks.get(root);
     const walked =
-      earlier !== undefined && earlier.depth >= depth ? earlier.walked : yield* du(root, depth);
+      earlier !== undefined && earlier.depth >= depth
+        ? earlier.walked
+        : context.places.mountsInside(root).length > 0
+          ? yield* walkSplit(context, root, [], depth)
+          : yield* du(root, depth);
     return [...walked.sizes]
       .filter(([path]) => path !== root && (depthBelow(root, path) ?? depth + 1) <= depth)
       .toSorted(([, a], [, b]) => b - a)
@@ -287,11 +296,14 @@ export const duWalker = (volumeRoot: AbsolutePath, cache: SizeCacheApi, now: Epo
   Layer.effect(
     Walker,
     Effect.gen(function* () {
-      const device = yield* Effect.promise(() => lstat(volumeRoot).then((stats) => stats.dev));
+      const places = yield* Places;
+      const volume = yield* Effect.promise(() => places.stat(volumeRoot));
+      // Nothing is on the device of a volume root that cannot be read.
+      const device = volume?.dev ?? -1;
       const kept = yield* cache.known;
       const known = Map.groupBy(kept.values(), (one) => one.fingerprint);
       const walking = yield* Semaphore.make(WALKS);
-      const context: Context = { device, cache, known, walking, now, walks: new Map() };
+      const context: Context = { places, device, cache, known, walking, now, walks: new Map() };
       return {
         size: (paths) => sizeAll(context, paths),
         largest: (root, depth, limit) => largest(context, root, depth, limit),

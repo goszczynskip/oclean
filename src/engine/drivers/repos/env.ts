@@ -1,5 +1,7 @@
 // One service with a narrow interface, provided with the engine (src/cli/layers.ts) as part of
 // every driver's environment.
+import { Places, type PlacesApi } from "../../../system/Places.ts";
+import { mediaOf } from "../manifest.ts";
 import { Context, Effect, Layer } from "effect";
 import type { Sources } from "../../../domain/configFile.ts";
 import type { CommandFailed } from "../../../errors.ts";
@@ -52,11 +54,24 @@ const stored = <A, E extends { readonly message: string }>(effect: Effect.Effect
     Effect.mapError((error) => new DriverError({ driver: STORE, message: error.message })),
   );
 
+// The roots the owner named that are on a medium the repositories' driver works on; another one is
+// refused, saying so (system/Places.ts), never scanned.
+const scannedRoots = (places: PlacesApi, roots: ReadonlyArray<AbsolutePath>) =>
+  roots.filter(
+    (root) =>
+      places.refuseRoot(root, {
+        label: "Repositories",
+        media: mediaOf("repos"),
+        key: "repos.roots",
+      }) === null,
+  );
+
 const make = Effect.gen(function* () {
   const settings = yield* Settings;
   const { home } = yield* Place;
   const store = yield* Store;
   const disk = yield* Disk;
+  const places = yield* Places;
   return {
     home,
     config: Effect.sync(() => settings.config.repos),
@@ -66,7 +81,9 @@ const make = Effect.gen(function* () {
     lastGc: stored(store.lastGc),
     addArchive: (archive) => stored(store.addArchive(archive)),
     deleteArchive: (file, at) => stored(store.deleteArchive(file, at)).pipe(Effect.asVoid),
-    findRepos: Effect.suspend(() => disk.findRepos(settings.config.repos.roots, SKIP_DIRS)),
+    findRepos: Effect.suspend(() =>
+      disk.findRepos(scannedRoots(places, settings.config.repos.roots), SKIP_DIRS),
+    ),
     exists: disk.exists,
     git: yield* Git,
     branches: yield* Branches,

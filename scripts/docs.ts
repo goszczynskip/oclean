@@ -137,7 +137,8 @@ const driverRow = (id: string) => {
   );
   const daily =
     entry?.ownSwitch === true ? `${onOff(switchedOn(NO_SOURCES, id, ""))}${kinds.join("")}` : "—";
-  return `| \`${id}\` | ${label} | ${shown} | ${switchText(id)} | ${daily} |`;
+  const media = (entry?.media ?? []).map((medium) => `\`${medium}\``).join(", ");
+  return `| \`${id}\` | ${label} | ${shown} | ${media} | ${switchText(id)} | ${daily} |`;
 };
 
 // config.json's category keys and what each is without a key.
@@ -154,9 +155,11 @@ const CATEGORY_KEYS = {
 
 const drivers = () =>
   [
-    "| Driver | Label | Shown in | `sources` switch | Without `sources` |",
-    "|---|---|---|---|---|",
+    "| Driver | Label | Shown in | Works on | `sources` switch | Without `sources` |",
+    "|---|---|---|---|---|---|",
     ...claimOrder.map((id) => driverRow(id)),
+    "",
+    "Works on: the media (where the bytes live) a driver plans and acts on; no walk goes into a medium no driver works on (`Network`, `VmShare` such as OrbStack's `~/OrbStack`, `Virtual`, `System`, `Removable`, `Unknown`), and the measurement lists each such place as not scanned.",
     "",
     `Category keys, without \`sources\`: ${Object.entries(CATEGORY_KEYS)
       .map(([key, on]) => `\`${key}\` ${onOff(on)}`)

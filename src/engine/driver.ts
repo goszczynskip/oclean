@@ -19,6 +19,7 @@ import type { OwnerNode } from "./graph.ts";
 import type { ReposEnv } from "./drivers/repos/env.ts";
 import type { CloudEvictor } from "./evictor.ts";
 import type { Host } from "./host.ts";
+import type { Places } from "../system/Places.ts";
 import type { ActionKind, DriverId, Platform } from "./ids.ts";
 import type { OwnershipMap, Tally } from "./ownership.ts";
 import type { PathRule } from "./rule.ts";
@@ -91,7 +92,7 @@ export interface Breakdown {
 // The shape of an action kind's facts: decoded without services.
 export type FactsSchema = Schema.Codec<unknown, unknown>;
 
-export type DriverEnv = Host | Walker | AppInventory | ReposEnv | CloudEvictor;
+export type DriverEnv = Host | Walker | AppInventory | ReposEnv | CloudEvictor | Places;
 
 // An owner's graph (graph.ts) with the proposals for its nodes, made in one
 // go: what a driver learns building the graph (a worktree's branch, a

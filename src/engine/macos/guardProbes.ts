@@ -10,6 +10,7 @@
 //   `mdfind kMDItemCFBundleIdentifier == '<id>'`, each with a time limit.
 // - unsynced: a tool that fails is "could not tell", so an evict waits.
 // - bootedSimulators: `xcrun simctl list devices booted -j`; at most once per FRESH_MS.
+import { Places, type PlacesApi } from "../../system/Places.ts";
 import { realpathSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { lstat, realpath } from "node:fs/promises";
@@ -295,12 +296,14 @@ const errorCode = (cause: unknown) =>
 const EXACT = { entries: 50_000, depth: 64, timeMs: 10_000 };
 const FOLDERS = { entries: 5_000_000, depth: 64, timeMs: 30_000 };
 
-const newestProbe = (path: AbsolutePath): Effect.Effect<EpochSeconds | null> =>
-  Effect.gen(function* () {
-    if (!(yield* isThere(path))) return EpochSeconds.make(0);
-    const exact = yield* newestChange(path, EXACT);
-    return exact ?? (yield* newestFolderChange(path, FOLDERS));
-  });
+const newestProbe =
+  (places: PlacesApi) =>
+  (path: AbsolutePath): Effect.Effect<EpochSeconds | null> =>
+    Effect.gen(function* () {
+      if (!(yield* isThere(path))) return EpochSeconds.make(0);
+      const exact = yield* newestChange(places, path, EXACT);
+      return exact ?? (yield* newestFolderChange(places, path, FOLDERS));
+    });
 
 const isThere = (path: AbsolutePath) =>
   Effect.promise(() =>
@@ -337,6 +340,7 @@ export const macGuardProbes = (run: Runner, confinedTo: string | null = null) =>
     GuardProbes,
     Effect.gen(function* () {
       const inventory = yield* AppInventory;
+      const places = yield* Places;
       const processes = yield* fresh(Effect.suspend(() => readTable(run, confinedTo)));
       const booted = yield* fresh(
         Effect.suspend(() =>
@@ -346,7 +350,7 @@ export const macGuardProbes = (run: Runner, confinedTo: string | null = null) =>
       return {
         processes,
         identity,
-        newestChange: newestProbe,
+        newestChange: newestProbe(places),
         bundleIdAt: bundleIdProbe(run),
         realPath: realPathOf,
         openFiles: openFilesProbe(run),
@@ -357,6 +361,7 @@ export const macGuardProbes = (run: Runner, confinedTo: string | null = null) =>
           ),
         unsynced: (paths) => heldBack((argv) => run(argv, QUICK_MS).pipe(Effect.map(ok)), paths),
         bootedSimulators: booted,
+        medium: places.mediumNow,
       } satisfies GuardProbesApi;
     }),
   );

@@ -163,22 +163,24 @@ Each driver's own section (a key of an optional section is optional within it):
 ### Drivers
 
 <!-- gen:drivers -->
-| Driver | Label | Shown in | `sources` switch | Without `sources` |
-|---|---|---|---|---|
-| `cloud` | Cloud folders | Cloud | `cloud`, on without it | on |
-| `docker` | Containers | Docker | `docker` | off |
-| `xcode` | Xcode | DevTools | `xcode`, else `devtools`; `DeleteSimulator`: `simulators` | off; `DeleteSimulator` off |
-| `homebrew` | Homebrew | Homebrew | `homebrew`, else `caches` | off |
-| `appleData` | macOS data | AppleData | `appleData`, else `caches` | off |
-| `repos` | Repositories | Repos | `repos`, on without it | on |
-| `archives` | Repository archives | Repos | `archives`, on without it | on |
-| `packageManagers` | Package managers | Packages | `packageManagers`, else `packages` | off |
-| `runtimes` | Runtimes | Runtimes | `runtimes` | off |
-| `models` | AI models | Models | `models` | off |
-| `devToolData` | Developer tools' data | DevToolData | `devToolData`, else `caches` | off |
-| `appFootprint` | Apps | Apps | `appFootprint`, else `caches`; `Uninstall`: on without it | off; `Uninstall` on |
-| `downloads` | Downloads | Downloads | `downloads`; off until it is on | off |
-| `residual` | Unclaimed | Unknown | none: it only reports | — |
+| Driver | Label | Shown in | Works on | `sources` switch | Without `sources` |
+|---|---|---|---|---|---|
+| `cloud` | Cloud folders | Cloud | `FileProvider`, `Local` | `cloud`, on without it | on |
+| `docker` | Containers | Docker | `Local` | `docker` | off |
+| `xcode` | Xcode | DevTools | `Local` | `xcode`, else `devtools`; `DeleteSimulator`: `simulators` | off; `DeleteSimulator` off |
+| `homebrew` | Homebrew | Homebrew | `Local` | `homebrew`, else `caches` | off |
+| `appleData` | macOS data | AppleData | `Local` | `appleData`, else `caches` | off |
+| `repos` | Repositories | Repos | `Local` | `repos`, on without it | on |
+| `archives` | Repository archives | Repos | `Local` | `archives`, on without it | on |
+| `packageManagers` | Package managers | Packages | `Local` | `packageManagers`, else `packages` | off |
+| `runtimes` | Runtimes | Runtimes | `Local` | `runtimes` | off |
+| `models` | AI models | Models | `Local` | `models` | off |
+| `devToolData` | Developer tools' data | DevToolData | `Local` | `devToolData`, else `caches` | off |
+| `appFootprint` | Apps | Apps | `Local` | `appFootprint`, else `caches`; `Uninstall`: on without it | off; `Uninstall` on |
+| `downloads` | Downloads | Downloads | `Local` | `downloads`; off until it is on | off |
+| `residual` | Unclaimed | Unknown | `Local` | none: it only reports | — |
+
+Works on: the media (where the bytes live) a driver plans and acts on; no walk goes into a medium no driver works on (`Network`, `VmShare` such as OrbStack's `~/OrbStack`, `Virtual`, `System`, `Removable`, `Unknown`), and the measurement lists each such place as not scanned.
 
 Category keys, without `sources`: `caches` off, `packages` off, `devtools` off, `simulators` off, `docker` off, `runtimes` off, `models` off, `merged_prs` on. `merged_prs` gates the repos driver's merged pull requests.
 <!-- /gen:drivers -->

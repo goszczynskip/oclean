@@ -16,6 +16,7 @@ import { Settings } from "../system/Settings.ts";
 import { keepEntryOf } from "../domain/keepList.ts";
 import { keptOwner } from "../engine/kept.ts";
 import { Place } from "../system/Place.ts";
+import { Places } from "../system/Places.ts";
 import { PHASE_CONCURRENCY, planPhases, runPhase, START_ORDER } from "./measurePhases.ts";
 import { itemViews } from "./itemViews.ts";
 import { fromSurvey, withSystemRest } from "./measureSurvey.ts";
@@ -64,6 +65,7 @@ const measureAll = (startedAt: EpochSeconds) =>
       owners: engine.owners,
       conflicts: survey?.conflicts ?? [],
       skippedDrivers: survey?.skippedDrivers ?? [],
+      skippedPlaces: yield* (yield* Places).skipped,
       machine: yield* (yield* Machine).identity,
       configRevision: yield* revisionNow,
     };

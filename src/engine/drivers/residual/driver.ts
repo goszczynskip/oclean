@@ -1,9 +1,10 @@
 // Claims the looked-at roots with the weakest strength, so any other claim inside wins
 // (ownership.ts) and what is left is exactly the unclaimed bytes. Marks other filesystems mounted
-// inside (CoreDevice's DeviceFS) as Exclude. Proposes nothing to run.
+// inside (CoreDevice's DeviceFS, OrbStack's share), as this run's mount table tells them
+// (system/Places.ts), as Exclude. Proposes nothing to run.
 import { dirname } from "node:path";
 import { Effect, Schema } from "effect";
-import { isAtOrUnder, isStrictlyUnder } from "../../../domain/paths.ts";
+import { isStrictlyUnder } from "../../../domain/paths.ts";
 import { AbsolutePath } from "../../../domain/primitives.ts";
 import { actionId, type ActionProposal } from "../../action.ts";
 import type { Claim, OwnerRef } from "../../claim.ts";
@@ -11,10 +12,10 @@ import type { Driver, FactsSchema, OwnedView } from "../../driver.ts";
 import { executeEffect, verifyWith } from "../../effects.ts";
 import { Host } from "../../host.ts";
 import { ActionKind, OwnerKey } from "../../ids.ts";
-import { parseMounts } from "../../mounts.ts";
 import { ownerOf } from "../../ownership.ts";
 import { bytesOf, type Largest, Walker } from "../../walker.ts";
 import { identityOf } from "../manifest.ts";
+import { Places } from "../../../system/Places.ts";
 
 const IDENTITY = identityOf("residual");
 const ID = IDENTITY.id;
@@ -65,14 +66,15 @@ const fallback = (path: AbsolutePath): Claim => ({
 
 const discover = (home: AbsolutePath) =>
   Effect.gen(function* () {
-    const host = yield* Host;
+    const places = yield* Places;
     const roots = yield* rootsOf(home);
-    const said = yield* host.run(["/sbin/mount"]).pipe(Effect.orElseSucceed(() => ""));
-    const mounts = yield* parseMounts(said, host.device);
-    const inside = mounts.filter(
-      ({ path }) => roots.some((root) => isAtOrUnder(path, root)) && !roots.includes(path),
+    const inside = new Map(
+      roots
+        .flatMap((root) => places.mountsInside(root))
+        .filter(({ path }) => !roots.includes(path))
+        .map((mount) => [mount.path, mount] as const),
     );
-    const excluded = inside.map(({ path, fsType }): Claim => ({
+    const excluded = [...inside.values()].map(({ path, fsType }): Claim => ({
       path,
       owner: ELSEWHERE,
       strength: "Exact",

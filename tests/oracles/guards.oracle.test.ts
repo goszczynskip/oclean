@@ -252,6 +252,7 @@ const probesOf = (one: Draft): GuardProbesApi => ({
   onPath: (tool) => Effect.succeed(tool === "git" ? one.onPath : null),
   unsynced: (paths) => Effect.succeed(onlyAt(paths, many(one.unsynced, PATH))),
   bootedSimulators: Effect.succeed(one.booted),
+  medium: () => Effect.succeed(null),
 });
 
 // Production, loaded inside the history: a module that cannot load throws

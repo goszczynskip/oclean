@@ -26,6 +26,11 @@ import { overTheWire } from "./support/wire.ts";
 
 const at = (path: string) => AbsolutePath.make(path);
 
+const orbStack = {
+  path: at("/Users/me/OrbStack"),
+  reason: "is a VM share (OrbStack, nfs): no driver works there",
+};
+
 const fields: Omit<MeasurementRecord, "id" | "tools"> = {
   recentDurations: [75],
   startedAt: EpochSeconds.make(START - 75),
@@ -61,6 +66,7 @@ const fields: Omit<MeasurementRecord, "id" | "tools"> = {
   phases: [{ id: "survey", durationMs: 4_000, status: "Done" }],
   conflicts: [],
   skippedDrivers: [],
+  skippedPlaces: [],
   machine: { id: MachineId.make("mac:test"), label: "Test Mac" },
 };
 const recorded: MeasurementRecord = { id: MeasureSnapshotId.make(1), ...fields, tools: [] };
@@ -99,6 +105,7 @@ describe("measurement store", () => {
       phases: [],
       conflicts: [],
       skippedDrivers: [],
+      skippedPlaces: [],
       machine: fields.machine,
       tools: [],
       recentDurations: [75, 75],
@@ -226,6 +233,7 @@ describe("measurement store", () => {
               installed: false,
             },
           ],
+          skippedPlaces: [orbStack],
         });
         return [yield* store.latestMeasurement, yield* store.latestItems("Packages")] as const;
       }),
@@ -241,6 +249,9 @@ describe("measurement store", () => {
     assert.deepEqual(record?.skippedDrivers, [
       { driver: "docker", reason: "docker: not installed", label: "Containers", installed: false },
     ]);
+    // A place no walk went into comes back as it was recorded, and shows in the view.
+    assert.deepEqual(record?.skippedPlaces, [orbStack]);
+    assert.deepEqual(record === null ? null : measureView(record).skippedPlaces, [orbStack]);
     assert.deepEqual(
       items?.items.map((item) => [item.key, item.bytes, item.detail]),
       [["packageManagers/pnpm", 50, "current · old"]],

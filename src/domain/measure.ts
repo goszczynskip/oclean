@@ -17,6 +17,7 @@ import { MeasureItem } from "./measureItem.ts";
 import { ToolUsage } from "./toolUsage.ts";
 import { engineCategories } from "../engine/categories.ts";
 import { MeasuredConflict, MeasuredOwner, SkippedDriver } from "./measureOwner.ts";
+import { SkippedPlace } from "./medium.ts";
 import { PhaseId, PhaseTiming } from "./measurePhase.ts";
 import { StepCategory, stepCategories } from "./step.ts";
 import { clampBytes } from "../text/bytes.ts";
@@ -94,6 +95,9 @@ const measurementFields = {
   conflicts: Schema.Array(MeasuredConflict),
   // Drivers that measured nothing here, and why.
   skippedDrivers: Schema.Array(SkippedDriver),
+  // Places no walk went into (a medium no driver works on: OrbStack's ~/OrbStack) or that could not
+  // be read, each once, with why (system/Places.ts).
+  skippedPlaces: Schema.Array(SkippedPlace),
   // The machine measured.
   machine: MachineIdentity,
 };
@@ -176,6 +180,7 @@ export const MeasureView = Schema.Struct({
   // answers in config.json (`ownership`). Decided ones are listed too.
   conflicts: Schema.Array(MeasuredConflict),
   skippedDrivers: Schema.Array(SkippedDriver),
+  skippedPlaces: Schema.Array(SkippedPlace),
   // The machine measured: the graph's root.
   machine: MachineIdentity,
   // Per tool, how many repositories' dependencies it made, and how many of
@@ -296,6 +301,7 @@ export const measureView = (record: MeasurementRecord): MeasureView => {
       .map(({ id, durationMs }) => ({ id, durationMs })),
     conflicts: record.conflicts,
     skippedDrivers: record.skippedDrivers,
+    skippedPlaces: record.skippedPlaces,
     machine: record.machine,
     tools: record.tools,
   };

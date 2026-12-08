@@ -1,4 +1,7 @@
-import { lstat, opendir, readdir, rm } from "node:fs/promises";
+// Every folder is read through the run's Places: a walk never goes into a medium no driver works
+// on, and a folder that cannot be read (or does not answer) is noted and left out, never failing
+// the walk.
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { Context, Effect, Layer } from "effect";
 import { CommandFailed } from "../errors.ts";
@@ -8,6 +11,7 @@ import { fingerprint } from "./fingerprint.ts";
 import { intoOf, isAtOrBelow, moveToFolder } from "./folderTrash.ts";
 import type { TrashedPath } from "../domain/outcome.ts";
 import type { PlaceApi } from "./Place.ts";
+import { Places, type PlacesApi } from "./Places.ts";
 import { sizeTree, type TreeSize } from "./sizeTree.ts";
 
 // A file as the disk holds it: the blocks it takes, not its length.
@@ -51,58 +55,59 @@ export interface DiskApi {
 
 const MAX_DEPTH = 5;
 
-const gitEntry = (dir: string) =>
-  lstat(join(dir, ".git")).then(
-    (info) => (info.isDirectory() ? "dir" : "file"),
-    () => "none" as const,
-  );
+const gitEntry = (places: PlacesApi, dir: string) =>
+  places.stat(join(dir, ".git")).then((info) => {
+    if (info === null) return "none" as const;
+    return info.kind === "directory" ? "dir" : "file";
+  });
 
-const subdirectories = async (dir: string, skip: ReadonlySet<string>) => {
-  const found: Array<string> = [];
-  const handle = await opendir(dir).catch(() => null);
-  if (handle === null) return found;
-  for await (const entry of handle) {
-    if (entry.isDirectory() && !skip.has(entry.name)) found.push(join(dir, entry.name));
-  }
-  return found;
+// The folders directly inside `dir` a walk may go into.
+const subdirectories = async (places: PlacesApi, dir: string, skip: ReadonlySet<string>) => {
+  const entries = (await places.list(dir)) ?? [];
+  return entries
+    .filter((entry) => entry.folder && !skip.has(entry.name))
+    .map((entry) => join(dir, entry.name))
+    .filter((path) => places.enters(path));
 };
 
-const walk = async (root: AbsolutePath, skip: ReadonlySet<string>) => {
+const walk = async (places: PlacesApi, root: AbsolutePath, skip: ReadonlySet<string>) => {
   const repos: Array<FoundRepo> = [];
+  if (!places.enters(root)) return repos;
   const stack: Array<readonly [string, number]> = [[root, 0]];
   for (let next = stack.pop(); next !== undefined; next = stack.pop()) {
     const [dir, depth] = next;
-    const git = await gitEntry(dir);
+    const git = await gitEntry(places, dir);
     if (git !== "none") repos.push({ path: AbsolutePath.make(dir), linked: git === "file" });
     if (depth < MAX_DEPTH) {
-      for (const child of await subdirectories(dir, skip)) stack.push([child, depth + 1]);
+      for (const child of await subdirectories(places, dir, skip)) stack.push([child, depth + 1]);
     }
   }
   return repos;
 };
 
-const findRepos = (roots: ReadonlyArray<AbsolutePath>, skip: ReadonlySet<string>) =>
-  Effect.promise(async () => {
-    const found = new Map<string, FoundRepo>();
-    for (const root of roots) {
-      for (const repo of await walk(root, skip)) found.set(repo.path, repo);
-    }
-    return [...found.values()].toSorted((a, b) => a.path.localeCompare(b.path));
-  });
+const findRepos =
+  (places: PlacesApi) => (roots: ReadonlyArray<AbsolutePath>, skip: ReadonlySet<string>) =>
+    Effect.promise(async () => {
+      const found = new Map<string, FoundRepo>();
+      for (const root of roots) {
+        for (const repo of await walk(places, root, skip)) found.set(repo.path, repo);
+      }
+      return [...found.values()].toSorted((a, b) => a.path.localeCompare(b.path));
+    });
 
 // A stat block is 512 bytes, whatever the file system's block size.
 const STAT_BLOCK = 512;
 
-const files = (dir: AbsolutePath) =>
+const files = (places: PlacesApi) => (dir: AbsolutePath) =>
   Effect.promise(async () => {
-    const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+    const entries = (await places.list(dir)) ?? [];
     const found = await Promise.all(
       entries
-        .filter((entry) => entry.isFile())
+        .filter((entry) => !entry.folder)
         .map(async (entry) => {
           const path = join(dir, entry.name);
-          const info = await lstat(path).catch(() => null);
-          if (info === null) return [];
+          const info = await places.stat(path);
+          if (info === null || info.kind !== "file") return [];
           return [
             {
               path: AbsolutePath.make(path),
@@ -118,46 +123,47 @@ const files = (dir: AbsolutePath) =>
 // What `du` reports; zero when it cannot tell.
 const size = (path: AbsolutePath) => sizeTree(path, []).pipe(Effect.map((tree) => tree.gross));
 
-const liveDisk: DiskApi = {
-  findRepos,
+const liveDisk = (places: PlacesApi): DiskApi => ({
+  findRepos: findRepos(places),
   subdirectories: (path) =>
-    Effect.promise(() => subdirectories(path, new Set())).pipe(
+    Effect.promise(() => subdirectories(places, path, new Set())).pipe(
       Effect.map((dirs) => dirs.map((dir) => AbsolutePath.make(dir)).toSorted()),
     ),
-  files,
+  files: files(places),
   size,
   sizeTree,
-  fingerprint,
-  exists: (path) =>
-    Effect.promise(() =>
-      lstat(path).then(
-        () => true,
-        () => false,
-      ),
-    ),
+  fingerprint: (path) => fingerprint(places, path),
+  exists: (path) => Effect.promise(() => places.stat(path).then((found) => found !== null)),
   removeTree: (path) =>
     Effect.tryPromise({
       try: () => rm(path, { recursive: true, force: true }),
       catch: (cause) => new CommandFailed({ command: `rm -r ${path}`, message: String(cause) }),
     }),
   trash: (path) => exec("/usr/bin/trash", ["-v", path]).pipe(Effect.map(intoOf)),
+});
+
+// The disk where the program works: a confined program's Trash is a folder under its home
+// (Place.ts).
+const placedDisk = (place: PlaceApi, places: PlacesApi): DiskApi => {
+  const live = liveDisk(places);
+  const folder = place.trash;
+  if (folder === null) return live;
+  const move = moveToFolder({ home: place.home, folder });
+  const removeTree = (path: AbsolutePath) =>
+    isAtOrBelow(path, place.home)
+      ? live.removeTree(path)
+      : Effect.fail(
+          new CommandFailed({ command: `rm -r ${path}`, message: "outside the confined home" }),
+        );
+  return { ...live, removeTree, trash: (path) => move([path]) };
 };
 
 export class Disk extends Context.Service<Disk, DiskApi>()("mac-cleanup/Disk") {
-  static readonly Live = Layer.succeed(Disk, liveDisk);
+  static readonly Live = Layer.effect(Disk, Effect.map(Effect.service(Places), liveDisk));
 
-  // The disk where the program works: a confined program's Trash is a folder
-  // under its home (Place.ts).
-  static readonly placed = (place: PlaceApi) => {
-    const folder = place.trash;
-    if (folder === null) return Disk.Live;
-    const move = moveToFolder({ home: place.home, folder });
-    const removeTree = (path: AbsolutePath) =>
-      isAtOrBelow(path, place.home)
-        ? liveDisk.removeTree(path)
-        : Effect.fail(
-            new CommandFailed({ command: `rm -r ${path}`, message: "outside the confined home" }),
-          );
-    return Layer.succeed(Disk, { ...liveDisk, removeTree, trash: (path) => move([path]) });
-  };
+  static readonly placed = (place: PlaceApi) =>
+    Layer.effect(
+      Disk,
+      Effect.map(Effect.service(Places), (places) => placedDisk(place, places)),
+    );
 }

@@ -10,11 +10,13 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, test } from "vitest";
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 import type { CachedSize } from "../src/domain/measure.ts";
 import { AbsolutePath, Bytes, EpochSeconds, Sha256Hex } from "../src/domain/primitives.ts";
 import { ownTempRoot } from "../src/engine/drivers/residual/driver.ts";
-import { mountCandidates, parseMounts } from "../src/engine/mounts.ts";
+import { mountLineCandidates } from "../src/domain/mountLines.ts";
+import { pickMount } from "../src/system/mountTable.ts";
+import { localPlaces, Places } from "../src/system/Places.ts";
 import { Walker } from "../src/engine/walker.ts";
 import { duWalker, groups, type SizeCacheApi } from "../src/engine/walkerDu.ts";
 import { fingerprint } from "../src/system/fingerprint.ts";
@@ -51,7 +53,7 @@ const sizeWith = (cache: SizeCacheApi, paths: ReadonlyArray<AbsolutePath>) =>
   Effect.runPromise(
     Effect.gen(function* () {
       return yield* (yield* Walker).size(paths);
-    }).pipe(Effect.provide(duWalker(root, cache, now))),
+    }).pipe(Effect.provide(duWalker(root, cache, now).pipe(Layer.provide(Places.local(root))))),
   );
 
 describe("the walker", () => {
@@ -71,7 +73,7 @@ describe("the walker", () => {
   });
 
   test("a kept size is reused while the fingerprint is the same and it is young", async () => {
-    const print = await Effect.runPromise(fingerprint(at("a")));
+    const print = await Effect.runPromise(fingerprint(localPlaces(root), at("a")));
     assert.ok(print !== null);
     const kept = (path: AbsolutePath, bytes: number, measuredAt = now - 60): CachedSize => ({
       path,
@@ -190,25 +192,33 @@ describe("mounts", () => {
     "devices -- file:///Users/test/Library/Containers/x/Data/ on /Users/test/Library/Developer/CoreDevice/DeviceFS (devicefs, local, nodev)";
 
   test("each line's mount point and type, also when the device names a path", () => {
-    assert.deepEqual(mountCandidates(deviceFs), [
-      { path: "/Users/test/Library/Developer/CoreDevice/DeviceFS", fsType: "devicefs" },
+    assert.deepEqual(mountLineCandidates(deviceFs), [
+      {
+        device: "devices -- file:///Users/test/Library/Containers/x/Data/",
+        path: "/Users/test/Library/Developer/CoreDevice/DeviceFS",
+        fsType: "devicefs",
+        flags: ["local", "nodev"],
+      },
     ]);
-    assert.deepEqual(mountCandidates("garbage"), []);
+    assert.deepEqual(mountLineCandidates("garbage"), []);
   });
 
   test("a line that splits two ways is settled by which path is a mount point", async () => {
     const line = "/dev/disk9 on /Volumes/a on /b (apfs, local)";
-    assert.equal(mountCandidates(line).length, 2);
+    assert.equal(mountLineCandidates(line).length, 2);
     const devices: Record<string, number> = {
       "/Volumes/a on /b": 9,
       "/Volumes": 1,
       "/b": 1,
       "/": 1,
     };
-    const found = await Effect.runPromise(
-      parseMounts(line, (path) => Effect.succeed(devices[path] ?? null)),
-    );
-    assert.deepEqual(found, [{ path: "/Volumes/a on /b", fsType: "apfs" }]);
+    const found = await pickMount(mountLineCandidates(line), async (path) => devices[path] ?? null);
+    assert.deepEqual(found, {
+      device: "/dev/disk9",
+      path: "/Volumes/a on /b",
+      fsType: "apfs",
+      flags: ["local"],
+    });
   });
 });
 

@@ -22,6 +22,7 @@ import { bundle } from "./support/appFootprint.ts";
 import { configFile } from "./support/world.ts";
 import { noEvictor } from "./support/engine.ts";
 import { at, HOME, lib, NOW } from "./support/constants.ts";
+import { localPlaces } from "../src/system/Places.ts";
 
 const DEVICE_FS = lib("Developer/CoreDevice/DeviceFS");
 const DRIVE = lib("Mobile Documents/com~apple~CloudDocs");
@@ -197,7 +198,10 @@ describe("the full macOS registry", () => {
       consent: "Required",
       why: "",
     };
-    assert.notEqual(refusal(reaching, found.map, { home: HOME, running: [] }), null);
+    assert.notEqual(
+      refusal(reaching, found.map, { home: HOME, running: [] }, localPlaces(HOME).mediumOf),
+      null,
+    );
     // And no proposal of the survey deletes in it but the cloud driver's.
     const others = found.proposals.filter(
       (one) => one.owner.driver !== "cloud" && trashesIn(one, lib("Mobile Documents")),

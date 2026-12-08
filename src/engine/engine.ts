@@ -5,6 +5,9 @@ import { isAtOrUnder } from "../domain/paths.ts";
 import type { ActionProposal } from "./action.ts";
 import type { Sheltered } from "./protection.ts";
 import { refusal } from "./refusal.ts";
+import type { MediumOf } from "../domain/medium.ts";
+import { Places } from "../system/Places.ts";
+import { withMedium } from "./mediumGuard.ts";
 import { type Claim, ownerId, type OwnerRef } from "./claim.ts";
 import type { Breakdown, Driver, OwnedView, SurveyContext } from "./driver.ts";
 import {
@@ -189,18 +192,26 @@ const nodeRefusal = (proposal: ActionProposal, graphs: ReadonlyArray<OwnedGraph>
     : `it names ${at}, which is not in ${proposal.owner.label}'s graph`;
 };
 
+// What the engine judges proposals by: where the owner's home is and what runs, where each path is
+// (system/Places.ts), the owners' graphs.
+interface Judging {
+  readonly sheltered: Sheltered;
+  readonly mediumOf: MediumOf;
+  readonly graphs?: ReadonlyArray<OwnedGraph>;
+}
+
 const judge = (
   proposals: ReadonlyArray<ActionProposal>,
   map: OwnershipMap,
-  sheltered: Sheltered,
-  graphs: ReadonlyArray<OwnedGraph> = [],
+  { sheltered, mediumOf, graphs = [] }: Judging,
 ) =>
   proposals.map((proposal) => ({
-    proposal,
-    reason: refusal(proposal, map, sheltered) ?? nodeRefusal(proposal, graphs),
+    proposal: withMedium(proposal, mediumOf),
+    reason: refusal(proposal, map, sheltered, mediumOf) ?? nodeRefusal(proposal, graphs),
   }));
 
 interface Settled {
+  readonly mediumOf: MediumOf;
   readonly drivers: ReadonlyArray<Driver>;
   readonly claims: ReadonlyArray<Claim>;
   readonly decisions: OwnershipDecisions;
@@ -223,7 +234,8 @@ const optionOf = (settled: Settled, conflict: Conflict, claim: Claim) =>
     const mine = proposed.filter((one) =>
       one.targets.some((path) => isAtOrUnder(path, conflict.path)),
     );
-    const allowed = judge(mine, map, settled.context).filter((one) => one.reason === null);
+    const judging = { sheltered: settled.context, mediumOf: settled.mediumOf };
+    const allowed = judge(mine, map, judging).filter((one) => one.reason === null);
     return { claim, proposals: allowed.map((one) => one.proposal) };
   });
 
@@ -263,6 +275,7 @@ export const survey = (given: SurveyContext, decisions: OwnershipDecisions = new
     const { all } = yield* Drivers;
     const context = withManaged(all, given);
     const walker = yield* Walker;
+    const { mediumOf } = yield* Places;
     const discovered = yield* claimsOf(all, context);
     const claims = discovered.flatMap((one) => one.claims);
     const map = resolveOwnership(claims, precedenceOf(all), decisions);
@@ -272,8 +285,11 @@ export const survey = (given: SurveyContext, decisions: OwnershipDecisions = new
     const owned = ownedViews(map, sizes);
     const offered = yield* proposalsOf(all, owned, context);
     const moded = withModes(offered.proposals);
-    const judged = [...judge(moded.proposals, map, context, offered.graphs), ...moded.refused];
-    const settled: Settled = { drivers: all, claims, decisions, sizes, context };
+    const judged = [
+      ...judge(moded.proposals, map, { sheltered: context, mediumOf, graphs: offered.graphs }),
+      ...moded.refused,
+    ];
+    const settled: Settled = { mediumOf, drivers: all, claims, decisions, sizes, context };
     return {
       map,
       breakdowns: yield* breakdownsOf(all, owned),
