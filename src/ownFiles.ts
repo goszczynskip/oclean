@@ -6,7 +6,10 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { Option, Schema } from "effect";
 
-const PACKAGE_NAME = "oclean";
+// npm's name for the package (the unscoped name was refused as too close to another, 2026-12-08);
+// the product, its command and its config folder stay `oclean`.
+const PACKAGE_NAME = "@goszczu/oclean";
+const CONFIG_FOLDER = "oclean";
 
 // The nearest folder at or above `start` that holds a package.json; null: none.
 export const packageRootFrom = (start: string): string | null => {
@@ -58,5 +61,5 @@ export const defaultConfigPath = (
   if (existsSync(beside)) return beside;
   const given = env["XDG_CONFIG_HOME"] ?? "";
   const configHome = given === "" ? join(home, ".config") : given;
-  return join(configHome, PACKAGE_NAME, "config.json");
+  return join(configHome, CONFIG_FOLDER, "config.json");
 };

@@ -1,5 +1,5 @@
 // `pnpm release`, run by release.yml's `publish` job (RELEASING.md): `changeset publish`, then npm's
-// `latest` moved to the version this run published, so the bare name `oclean` installs it.
+// `latest` moved to the version this run published, so the bare name `@goszczu/oclean` installs it.
 // Changesets refuses `--tag` in pre mode ("Releasing under custom tag is not allowed in pre mode!",
 // the first release, 2026-12-08), and publishes a version under pre.json's tag (`alpha`) unless
 // every version already on npm is an alpha. So `changeset publish` never gets a tag, and `latest`

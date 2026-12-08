@@ -32,40 +32,42 @@ Requires macOS, [Node](https://nodejs.org) 24 or later, and `zstd` (`brew instal
 drivers: the GitHub CLI `gh`, logged in (merged pull requests), a container engine, Xcode.
 
 **OpenCode plugin (Disk panel):** add one line to your **global** `~/.config/opencode/opencode.json(c)` (OpenCode
-Desktop loads GUI parts only from there), or run `opencode plugin add oclean`:
+Desktop loads GUI parts only from there), or run `opencode plugin add @goszczu/oclean`:
 
 ```jsonc
 {
-  "plugins": ["oclean"]
+  "plugins": ["@goszczu/oclean"]
 }
 ```
 
 OpenCode installs the package, CLI included. The plugin runs the CLI with `node` from the OpenCode service's `PATH`;
-if that is not Node 24 or later, name it: `{ "package": "oclean", "options": { "node": "/absolute/path/to/node" } }`.
+if that is not Node 24 or later, name it:
+`{ "package": "@goszczu/oclean", "options": { "node": "/absolute/path/to/node" } }`.
 Open the **Disk** button in the status bar; with no config yet, the panel walks you through choosing folders.
 
 **CLI only:**
 
 ```sh
-npx oclean --help            # once, without installing
-npm install -g oclean        # or install it: the command is `oclean`
-oclean discover              # folders in your home that hold repositories
-oclean config --set "$(cat "$(npm root -g)/oclean/config.example.json")"   # a first config, then adjust it
-oclean scan                  # what a run would do; changes nothing
+npx @goszczu/oclean --help           # once, without installing
+npm install -g @goszczu/oclean       # or install it: the command is `oclean`
+oclean discover                     # folders in your home that hold repositories
+oclean config --set "$(cat "$(npm root -g)/@goszczu/oclean/config.example.json")"   # a first config, then adjust it
+oclean scan                         # what a run would do; changes nothing
 ```
 
 The config lives in `~/.config/oclean/config.json` (`$XDG_CONFIG_HOME/oclean/` if set); the database, lock and icon
 cache in `~/.local/state/mac-cleanup/`. The command's help still calls itself `cleanup`; use `oclean`.
 
-**Uninstall:** remove `"oclean"` from `plugins` (or `opencode plugin remove oclean`), `npm uninstall -g oclean`, and,
-to forget everything, delete `~/.config/oclean/` and `~/.local/state/mac-cleanup/`. Archives it made stay where
-`repos.archive_dir` says.
+**Uninstall:** remove `"@goszczu/oclean"` from `plugins` (or `opencode plugin remove @goszczu/oclean`),
+`npm uninstall -g @goszczu/oclean`, and, to forget everything, delete `~/.config/oclean/` and
+`~/.local/state/mac-cleanup/`. Archives it made stay where `repos.archive_dir` says.
 
 ## Versions
 
 One version for the CLI and the plugin (they share a contract): [SemVer](https://semver.org) `0.x`, now alpha
-(`0.1.0-alpha.N`). Pin one with `"oclean@0.1.0-alpha.0"`, or follow releases with `"oclean@latest"`. A plugin told
-to use a CLI of another version (its `cli` option) refuses to start and says so. Changes: [CHANGELOG.md](CHANGELOG.md).
+(`0.1.0-alpha.N`). Pin one with `"@goszczu/oclean@0.1.0-alpha.2"`, or follow releases with
+`"@goszczu/oclean@latest"`. A plugin told to use a CLI of another version (its `cli` option) refuses to start and
+says so. Changes: [CHANGELOG.md](CHANGELOG.md).
 
 ## Development
 

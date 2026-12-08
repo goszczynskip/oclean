@@ -30,14 +30,14 @@ test("in alpha pre mode the package's version is an alpha", () => {
   );
 });
 
-test("every pending changeset releases the one package, oclean", () => {
+test("every pending changeset releases the one package, @goszczu/oclean", () => {
   const changesets = readdirSync(join(ROOT, ".changeset")).filter(
     (file) => file.endsWith(".md") && file !== "README.md",
   );
   for (const file of changesets) {
     const front = /^---\n([\s\S]*?)\n---/.exec(read(`.changeset/${file}`))?.[1] ?? "";
     const names = [...front.matchAll(/^["']?([^"':]+)["']?\s*:/gm)].map((match) => match[1]);
-    assert.deepEqual(names, ["oclean"], file);
+    assert.deepEqual(names, ["@goszczu/oclean"], file);
   }
 });
 
@@ -60,17 +60,17 @@ describe("pnpm release", () => {
   });
 
   test("latest moves to a version this run published, unless it is there already", () => {
-    const given = { name: "oclean", version: "0.1.0-alpha.1" };
+    const given = { name: "@goszczu/oclean", version: "0.1.0-alpha.1" };
     assert.deepEqual(latestMove({ ...given, wasOnNpm: false, latest: null }), [
       "dist-tag",
       "add",
-      "oclean@0.1.0-alpha.1",
+      "@goszczu/oclean@0.1.0-alpha.1",
       "latest",
     ]);
     assert.deepEqual(latestMove({ ...given, wasOnNpm: false, latest: "0.1.0-alpha.0" }), [
       "dist-tag",
       "add",
-      "oclean@0.1.0-alpha.1",
+      "@goszczu/oclean@0.1.0-alpha.1",
       "latest",
     ]);
     assert.equal(latestMove({ ...given, wasOnNpm: false, latest: "0.1.0-alpha.1" }), null);

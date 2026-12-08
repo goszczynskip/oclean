@@ -80,6 +80,6 @@ export const installPacked = async (home: string): Promise<Install> => {
   await git("add", "-A");
   await git("commit", "--quiet", "-m", "A tool that uses oclean");
   await age(root, IDLE_DAYS);
-  const plugin = join(root, "node_modules", "oclean");
+  const plugin = join(root, "node_modules", "@goszczu", "oclean");
   return { root, plugin, dist: join(plugin, "dist"), main: join(plugin, "dist", "cli.js") };
 };
