@@ -7,8 +7,9 @@
 #   publish with npm trusted publishing (OIDC; the first one only with a one-day NPM_TOKEN) and
 #   provenance, then the tag v<version> and its GitHub release.
 # Only `publish` can mint an npm token (id-token: write). npm's trusted publisher names this
-# file: keep the name release.yml. Every job runs on a GitHub-hosted Mac: trusted
-# publishing and provenance need a GitHub-hosted runner, and they cost nothing for a public repository.
+# file: keep the name release.yml. `publish` runs on a GitHub-hosted Mac (it runs pnpm check; trusted
+# publishing and provenance need a GitHub-hosted runner); `select` and `version` only run changesets,
+# on Linux, which waits less for a runner.
 name: release
 
 on:
@@ -22,7 +23,7 @@ permissions:
 
 jobs:
   select:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest # only changesets reads the tree: no test runs here
     outputs:
       mode: ${{ steps.mode.outputs.mode }}
     steps:
@@ -39,7 +40,7 @@ jobs:
   version:
     needs: select
     if: needs.select.outputs.mode == 'version'
-    runs-on: macos-latest
+    runs-on: ubuntu-latest # only changesets reads the tree: no test runs here
     permissions:
       contents: write # the version commit on its branch
       pull-requests: write # the "Version Packages" pull request
