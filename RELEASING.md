@@ -15,10 +15,16 @@ write the version and `CHANGELOG.md`.
    `changeset version`, which sets the version and writes the changelog's section from the changesets.
 3. Review that pull request. GitHub does not start `check.yml` for a pull request the workflow's own token opened:
    run `pnpm check` and `pnpm e2e` (the `package` scenario installs the packed tarball into the real app) on its
-   branch, or close and reopen it to start the checks.
-4. Merge it. The workflow's `publish` job runs `pnpm check`, then `pnpm release` (`changeset publish --tag latest`):
-   `pnpm publish` with npm trusted publishing (OIDC; the first version only with a one-day token, below) and a provenance statement, then the tag
-   `v<version>` and its GitHub release.
+   branch, or close and reopen it to start the checks. CI runs on Linux and skips the tests that need macOS
+   (`tests/platform-skips.test.ts` lists them): a Mac's `pnpm check` runs them, or start `check.yml` by hand
+   (Actions → check → Run workflow) for its `macos` job.
+4. Merge it. The workflow's `publish` job (on GitHub-hosted Linux) runs `pnpm check`, then `pnpm release`
+   (`scripts/release.ts`): `changeset publish`, i.e. `pnpm publish` with npm trusted publishing (OIDC; the first
+   version only with a one-day token, below) and a provenance statement, then the tag `v<version>` and its GitHub
+   release; then, for a version this run published, `npm dist-tag add oclean@<version> latest` unless `latest`
+   already names it. In pre mode changesets refuses `--tag` and publishes under `alpha` while npm has no `latest`
+   that is an alpha, so the move is what makes the bare name install the alpha. If the publish went through but the
+   move failed, a rerun moves nothing (the version is on npm already): run the `npm dist-tag add` the job printed.
 
 To leave alpha: `pnpm changeset pre exit`, then a changeset with the bump the release needs.
 
@@ -36,10 +42,12 @@ version is still published by CI, with a short-lived token used once:
 3. **Merge the Version Packages pull request.** `release.yml`'s `publish` job publishes the first version with that
    token and a provenance statement (the job still has `id-token: write`).
 4. **The trusted publisher,** on npmjs.com → `oclean` → Settings → Trusted publishing → GitHub Actions: user
-   `goszczynskip`, repository `oclean`, workflow filename `release.yml`, no environment, and allow **npm publish**
-   (a configuration made after 2026-09-03 allows only `npm stage publish` unless publish is ticked). npm checks
-   nothing when it is saved: a wrong field shows only as a failed publish (ENEEDAUTH). It must be used for a
-   publish within 2 days, or it expires and has to be made again.
+   `goszczynskip`, repository `oclean`, workflow filename `release.yml`, no environment, and allow both **npm
+   publish** (a configuration made after 2026-09-03 allows only `npm stage publish` unless publish is ticked) and
+   **Allow npm dist-tag** (`pnpm release` moves `latest`; with OIDC that needs this and npm 11.21+, which the job
+   installs; with the bootstrap token the move needs nothing more). npm checks nothing when it is saved: a wrong
+   field shows only as a failed publish (ENEEDAUTH). It must be used for a publish within 2 days, or it expires and
+   has to be made again.
 5. **Drop the token:** `gh secret delete NPM_TOKEN -R goszczynskip/oclean`, revoke it on npmjs.com, then the
    package's Settings → Publishing access → "Require two-factor authentication and disallow tokens". From then on
    every publish goes through OIDC (npm tries OIDC before any token).
