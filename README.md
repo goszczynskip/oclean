@@ -145,17 +145,29 @@ Each driver's own section (a key of an optional section is optional within it):
 | `repos.delete_remote_branches` | optional | delete a merged pull request's branch on the remote too (true) |
 | `repos.artifact_rules` | optional | build-product rules besides the built-in ones (below) |
 | `repos.artifact_rules_disabled` | optional | built-in build-product rules turned off, by name |
+| `repos.media` | optional | where its driver scans instead of its defaults: media it supports (Drivers, below), such as `Local`, `Removable`, `Network`, `VmShare`, `FileProvider` |
+| `repos.mounts` | optional | mount points (or folders) its driver may enter besides, when their medium is one it supports: `/Volumes/Work`, `~/OrbStack` |
 | `apps` | required | installed apps |
+| `apps.media` | optional | where its driver scans instead of its defaults: media it supports (Drivers, below), such as `Local`, `Removable`, `Network`, `VmShare`, `FileProvider` |
+| `apps.mounts` | optional | mount points (or folders) its driver may enter besides, when their medium is one it supports: `/Volumes/Work`, `~/OrbStack` |
 | `apps.keep` | required | apps never uninstalled, by bundle identifier (it survives moving or renaming them); the Disk panel's Ignore adds here |
 | `apps.unused_days` | required | an app unused this long is proposed for uninstalling |
 | `docker` | optional | Docker |
+| `docker.media` | optional | where its driver scans instead of its defaults: media it supports (Drivers, below), such as `Local`, `Removable`, `Network`, `VmShare`, `FileProvider` |
+| `docker.mounts` | optional | mount points (or folders) its driver may enter besides, when their medium is one it supports: `/Volumes/Work`, `~/OrbStack` |
 | `docker.keep` | optional | Docker engines and VMs never deleted, by owner key; the Disk panel's Ignore adds here |
 | `docker.unused_days` | optional | Docker images and build cache unused this long are pruned (30) |
 | `xcode` | optional | Xcode |
+| `xcode.media` | optional | where its driver scans instead of its defaults: media it supports (Drivers, below), such as `Local`, `Removable`, `Network`, `VmShare`, `FileProvider` |
+| `xcode.mounts` | optional | mount points (or folders) its driver may enter besides, when their medium is one it supports: `/Volumes/Work`, `~/OrbStack` |
 | `xcode.simulator_days` | optional | simulators unused this long are deleted (90) |
 | `cloud` | optional | cloud folders |
+| `cloud.media` | optional | where its driver scans instead of its defaults: media it supports (Drivers, below), such as `Local`, `Removable`, `Network`, `VmShare`, `FileProvider` |
+| `cloud.mounts` | optional | mount points (or folders) its driver may enter besides, when their medium is one it supports: `/Volumes/Work`, `~/OrbStack` |
 | `cloud.idle_days` | optional | cloud files untouched this long are offered to be kept in the cloud only (90) |
 | `downloads` | optional | ~/Downloads |
+| `downloads.media` | optional | where its driver scans instead of its defaults: media it supports (Drivers, below), such as `Local`, `Removable`, `Network`, `VmShare`, `FileProvider` |
+| `downloads.mounts` | optional | mount points (or folders) its driver may enter besides, when their medium is one it supports: `/Volumes/Work`, `~/OrbStack` |
 | `downloads.installer_days` | optional | installers in ~/Downloads already opened, untouched this long (7) |
 | `downloads.idle_days` | optional | anything else in ~/Downloads untouched this long (30) |
 <!-- /gen:config -->
@@ -163,24 +175,26 @@ Each driver's own section (a key of an optional section is optional within it):
 ### Drivers
 
 <!-- gen:drivers -->
-| Driver | Label | Shown in | Works on | `sources` switch | Without `sources` |
-|---|---|---|---|---|---|
-| `cloud` | Cloud folders | Cloud | `FileProvider`, `Local` | `cloud`, on without it | on |
-| `docker` | Containers | Docker | `Local` | `docker` | off |
-| `xcode` | Xcode | DevTools | `Local` | `xcode`, else `devtools`; `DeleteSimulator`: `simulators` | off; `DeleteSimulator` off |
-| `homebrew` | Homebrew | Homebrew | `Local` | `homebrew`, else `caches` | off |
-| `appleData` | macOS data | AppleData | `Local` | `appleData`, else `caches` | off |
-| `repos` | Repositories | Repos | `Local` | `repos`, on without it | on |
-| `archives` | Repository archives | Repos | `Local` | `archives`, on without it | on |
-| `packageManagers` | Package managers | Packages | `Local` | `packageManagers`, else `packages` | off |
-| `runtimes` | Runtimes | Runtimes | `Local` | `runtimes` | off |
-| `models` | AI models | Models | `Local` | `models` | off |
-| `devToolData` | Developer tools' data | DevToolData | `Local` | `devToolData`, else `caches` | off |
-| `appFootprint` | Apps | Apps | `Local` | `appFootprint`, else `caches`; `Uninstall`: on without it | off; `Uninstall` on |
-| `downloads` | Downloads | Downloads | `Local` | `downloads`; off until it is on | off |
-| `residual` | Unclaimed | Unknown | `Local` | none: it only reports | — |
+| Driver | Label | Shown in | Supports | Scans by default | Chosen in | `sources` switch | Without `sources` |
+|---|---|---|---|---|---|---|---|
+| `cloud` | Cloud folders | Cloud | `FileProvider`, `Local` | `FileProvider` | `cloud` | `cloud`, on without it | on |
+| `docker` | Containers | Docker | `Local` | `Local` | `docker` | `docker` | off |
+| `xcode` | Xcode | DevTools | `Local` | `Local` | `xcode` | `xcode`, else `devtools`; `DeleteSimulator`: `simulators` | off; `DeleteSimulator` off |
+| `homebrew` | Homebrew | Homebrew | `Local` | `Local` | — | `homebrew`, else `caches` | off |
+| `appleData` | macOS data | AppleData | `Local` | `Local` | — | `appleData`, else `caches` | off |
+| `repos` | Repositories | Repos | `Local`, `Removable`, `Network`, `VmShare` | `Local` | `repos` | `repos`, on without it | on |
+| `archives` | Repository archives | Repos | `Local` | `Local` | — | `archives`, on without it | on |
+| `packageManagers` | Package managers | Packages | `Local` | `Local` | — | `packageManagers`, else `packages` | off |
+| `runtimes` | Runtimes | Runtimes | `Local` | `Local` | — | `runtimes` | off |
+| `models` | AI models | Models | `Local` | `Local` | — | `models` | off |
+| `devToolData` | Developer tools' data | DevToolData | `Local` | `Local` | — | `devToolData`, else `caches` | off |
+| `appFootprint` | Apps | Apps | `Local` | `Local` | `apps` | `appFootprint`, else `caches`; `Uninstall`: on without it | off; `Uninstall` on |
+| `downloads` | Downloads | Downloads | `Local` | `Local` | `downloads` | `downloads`; off until it is on | off |
+| `residual` | Unclaimed | Unknown | `Local` | `Local` | — | none: it only reports | — |
 
-Works on: the media (where the bytes live) a driver plans and acts on; no walk goes into a medium no driver works on (`Network`, `VmShare` such as OrbStack's `~/OrbStack`, `Virtual`, `System`, `Removable`, `Unknown`), and the measurement lists each such place as not scanned.
+Supports: the media (where the bytes live) a driver's code can work on; it scans its defaults unless its section (Chosen in) says `media` (a list of media it supports, replacing the defaults, `[]` for none) or names `mounts` (mount points or folders it may enter besides, when their medium is one it supports). A medium it does not support is refused when config.json is loaded, naming the driver and what it supports; a mount on such a medium is not entered. A driver plans and acts only where it scans, each effect only where it can act (nothing is trashed, deleted or run by a tool on a `Network` or `VmShare` share: they have no Trash macOS keeps for certain); a Sealed cloud folder or an excluded mount stands wherever it is. No walk goes into a place no active driver scans (`Virtual`, `System` and `Unknown` never), and the measurement lists each such place as not scanned, with what to add to scan it.
+
+For example, repositories on an external disk and in one OrbStack machine, and iCloud Drive with the legacy Dropbox folder and Google Drive's cache: `"repos": { …, "media": ["Local", "Removable"], "mounts": ["~/OrbStack"] }`, `"cloud": { "media": ["FileProvider", "Local"] }`.
 
 Category keys, without `sources`: `caches` off, `packages` off, `devtools` off, `simulators` off, `docker` off, `runtimes` off, `models` off, `merged_prs` on. `merged_prs` gates the repos driver's merged pull requests.
 <!-- /gen:drivers -->

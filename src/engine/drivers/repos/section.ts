@@ -3,7 +3,13 @@
 // (drivers/manifest.ts); no Node: the plugin's window decodes it.
 // oxlint-disable no-redeclare -- a schema and its type share one name, as Effect does.
 import { Schema } from "effect";
-import { about, Days, defineSection, FolderName } from "../../../domain/configSection.ts";
+import {
+  about,
+  Days,
+  defineSection,
+  FolderName,
+  scanFields,
+} from "../../../domain/configSection.ts";
 import { PathText, tilde } from "../../../domain/paths.ts";
 import { AbsolutePath, DAY_SECONDS } from "../../../domain/primitives.ts";
 
@@ -73,6 +79,7 @@ const ReposSection = Schema.Struct({
   artifact_rules_disabled: Schema.optionalKey(
     Schema.Array(FolderName).annotate(about("built-in build-product rules turned off, by name")),
   ),
+  ...scanFields,
 });
 export type ReposSection = typeof ReposSection.Type;
 

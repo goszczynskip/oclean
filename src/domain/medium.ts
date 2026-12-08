@@ -2,8 +2,9 @@
 // manages it (the claims and their owners, engine/ownership.ts) is the other. Decided here from the
 // mount table alone, read once per run (system/Places.ts): no call into a mount is needed to know
 // it, so a mount that does not answer (OrbStack's ~/OrbStack over NFS) cannot hang the decision.
-// A driver declares the media it works on (engine/drivers/manifest.ts), an effect what it needs of
-// one (`EFFECT_MEDIA`); no walk goes into a medium no active driver works on.
+// A driver declares the media it supports and those it scans by default (engine/drivers/manifest.ts);
+// its config section may choose others it supports, and name mounts (`Scan`); an effect says what
+// it needs of one (`EFFECT_MEDIA`); no walk goes into a place no active driver scans.
 // When unsure, keep: a file system this does not know is Unknown, and Unknown is never scanned.
 // Laws: tests/oracles/medium.oracle.test.ts (M1–M4)
 // oxlint-disable no-redeclare -- a schema and its type share one name, as Effect does.
@@ -320,20 +321,12 @@ export type SkippedPlace = typeof SkippedPlace.Type;
 export const placeLine = (place: SkippedPlace, home: string) =>
   `${tilde(place.path, home)} ${place.reason}`;
 
-export const notWalkedReason = (at: MediumAt) => `is ${describeMedium(at)}: no driver works there`;
-
-// What a config root on a medium its driver does not work on says.
-export const refusedRootReason = (
-  at: MediumAt,
-  who: { readonly label: string; readonly media: ReadonlyArray<Medium>; readonly key: string },
-) =>
-  `(${who.key}) is on ${describeMedium(at)}: ${who.label} works only on ${who.media
-    .map(mediumWords)
-    .join(" and ")}, so it is not scanned`;
-
 // What each effect needs of the medium of every path it touches: the Trash one on the same volume
 // (this disk's or an external one's .Trashes), a deletion a writable disk, an eviction File
-// Provider, a tool's own command the disk its data is on. A report runs nothing.
+// Provider, a tool's own command the disk its data is on. A report runs nothing. A file server's or
+// a VM's share has no Trash macOS keeps for certain (Finder deletes there at once, unless the
+// server keeps a .Trashes of its own): nothing that removes acts there, nor a tool's command; a
+// driver set to scan one only reports (owner decision 2026-12-08: when unsure, refuse).
 export type EffectKind = "Trash" | "Delete" | "Evict" | "ToolCommand" | "ReportOnly";
 
 export const EFFECT_MEDIA: Readonly<Record<EffectKind, ReadonlyArray<Medium>>> = {
@@ -360,8 +353,10 @@ export const CALL_LIMIT_MS: Readonly<Record<Medium, number>> = {
   FileProvider: 10_000,
   // An external disk may first have to spin up.
   Removable: 30_000,
-  Network: 0,
-  VmShare: 0,
+  // A file server's or a VM's share is walked only where a driver is set to scan it: a share that
+  // does not answer is given up within this.
+  Network: 15_000,
+  VmShare: 10_000,
   Virtual: 0,
   System: 10_000,
   Unknown: 0,

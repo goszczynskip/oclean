@@ -3,6 +3,7 @@
 // drivers/manifest.ts); configFile.ts builds the file's schema from them. No Node here: the plugin's
 // window decodes the file.
 import { Schema } from "effect";
+import { PathText } from "./paths.ts";
 
 export const Days = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 3650 }));
 export const Hours = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 720 }));
@@ -14,6 +15,26 @@ export const FolderName = Schema.String.check(
 
 // Each key's description is what README.md's Configuration table says of it (`pnpm docs:gen`).
 export const about = (description: string) => ({ description });
+
+// What its driver scans (domain/driverMedia.ts): every section whose driver's choice config.json
+// makes (drivers/manifest.ts `chosenIn`) has these two keys. A medium is checked against what the
+// driver supports when the file is loaded, a mount's medium when a run reads the mount table.
+export const scanFields = {
+  media: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate(
+      about(
+        "where its driver scans instead of its defaults: media it supports (Drivers, below), such as `Local`, `Removable`, `Network`, `VmShare`, `FileProvider`",
+      ),
+    ),
+  ),
+  mounts: Schema.optionalKey(
+    Schema.Array(PathText).annotate(
+      about(
+        "mount points (or folders) its driver may enter besides, when their medium is one it supports: `/Volumes/Work`, `~/OrbStack`",
+      ),
+    ),
+  ),
+};
 
 // A path of the file as the run uses it: `~/` resolved, normalised (config.ts expand).
 export type Expand = (text: string) => string;

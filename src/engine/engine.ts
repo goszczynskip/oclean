@@ -5,8 +5,9 @@ import { isAtOrUnder } from "../domain/paths.ts";
 import type { ActionProposal } from "./action.ts";
 import type { Sheltered } from "./protection.ts";
 import { refusal } from "./refusal.ts";
-import type { MediumOf } from "../domain/medium.ts";
-import { Places } from "../system/Places.ts";
+import { covers } from "../domain/scan.ts";
+import { Places, type PlacesApi, walkingAs } from "../system/Places.ts";
+import type { Where } from "./refusal.ts";
 import { withMedium } from "./mediumGuard.ts";
 import { type Claim, ownerId, type OwnerRef } from "./claim.ts";
 import type { Breakdown, Driver, OwnedView, SurveyContext } from "./driver.ts";
@@ -89,18 +90,35 @@ const skippedBy = (driver: Driver, reason: string, installed: boolean): Discover
   skipped: [{ driver: driver.id, label: driver.label, reason, installed }],
 });
 
+// Law M2: what a driver claims where it does not scan is not its (it walked there for nothing),
+// unless the claim only shelters: a cloud folder Sealed, a mount Excluded, wherever they are, take
+// from the others and plan nothing of their own.
+const scanned = (places: PlacesApi, driver: Driver, claims: ReadonlyArray<Claim>) => {
+  const scan = places.scanOf(driver.id);
+  return claims.filter(
+    (claim) =>
+      claim.boundary === "Sealed" ||
+      claim.boundary === "Exclude" ||
+      (scan !== null && covers(scan, places.mediumOf, claim.path)),
+  );
+};
+
 const discoverOne = (driver: Driver, context: SurveyContext) =>
   Effect.gen(function* () {
     const availability = yield* driver.availability;
     const why = reasonUnavailable(availability);
     if (why !== null) return skippedBy(driver, why, availability._tag !== "Missing");
+    const places = yield* Places;
     return yield* driver.discover(context).pipe(
-      Effect.map((claims): Discovered => ({ claims, skipped: [] })),
+      Effect.map((claims): Discovered => ({
+        claims: scanned(places, driver, claims),
+        skipped: [],
+      })),
       Effect.catchTag("DriverError", (error) =>
         Effect.succeed(skippedBy(driver, error.message, true)),
       ),
     );
-  });
+  }).pipe(walkingAs(driver.id));
 
 const claimsOf = (drivers: ReadonlyArray<Driver>, context: SurveyContext) =>
   Effect.forEach(drivers, (driver) => discoverOne(driver, context));
@@ -145,7 +163,10 @@ const offeredBy = (driver: Driver, view: OwnedView, context: SurveyContext) => {
           proposals: graph.proposals,
           graphs: [{ owner: view.owner, nodes: settleNodes(graph.nodes) }],
         }));
-  return made.pipe(Effect.catchTag("DriverError", () => Effect.succeed(NOTHING)));
+  return made.pipe(
+    Effect.catchTag("DriverError", () => Effect.succeed(NOTHING)),
+    walkingAs(driver.id),
+  );
 };
 
 const proposalsOf = (
@@ -179,6 +200,7 @@ const breakdownsOf = (drivers: ReadonlyArray<Driver>, owned: ReadonlyArray<Owned
         breakdowns.length === 0 ? [] : [{ owner: view.owner, breakdowns }],
       ),
       Effect.catchTag("DriverError", () => Effect.succeed([])),
+      walkingAs(view.owner.driver),
     );
   }).pipe(Effect.map((all) => all.flat()));
 
@@ -193,25 +215,25 @@ const nodeRefusal = (proposal: ActionProposal, graphs: ReadonlyArray<OwnedGraph>
 };
 
 // What the engine judges proposals by: where the owner's home is and what runs, where each path is
-// (system/Places.ts), the owners' graphs.
+// and what each driver scans (system/Places.ts), the owners' graphs.
 interface Judging {
   readonly sheltered: Sheltered;
-  readonly mediumOf: MediumOf;
+  readonly where: Where;
   readonly graphs?: ReadonlyArray<OwnedGraph>;
 }
 
 const judge = (
   proposals: ReadonlyArray<ActionProposal>,
   map: OwnershipMap,
-  { sheltered, mediumOf, graphs = [] }: Judging,
+  { sheltered, where, graphs = [] }: Judging,
 ) =>
   proposals.map((proposal) => ({
-    proposal: withMedium(proposal, mediumOf),
-    reason: refusal(proposal, map, sheltered, mediumOf) ?? nodeRefusal(proposal, graphs),
+    proposal: withMedium(proposal, where.mediumOf),
+    reason: refusal(proposal, map, sheltered, where) ?? nodeRefusal(proposal, graphs),
   }));
 
 interface Settled {
-  readonly mediumOf: MediumOf;
+  readonly where: Where;
   readonly drivers: ReadonlyArray<Driver>;
   readonly claims: ReadonlyArray<Claim>;
   readonly decisions: OwnershipDecisions;
@@ -234,7 +256,7 @@ const optionOf = (settled: Settled, conflict: Conflict, claim: Claim) =>
     const mine = proposed.filter((one) =>
       one.targets.some((path) => isAtOrUnder(path, conflict.path)),
     );
-    const judging = { sheltered: settled.context, mediumOf: settled.mediumOf };
+    const judging = { sheltered: settled.context, where: settled.where };
     const allowed = judge(mine, map, judging).filter((one) => one.reason === null);
     return { claim, proposals: allowed.map((one) => one.proposal) };
   });
@@ -275,7 +297,7 @@ export const survey = (given: SurveyContext, decisions: OwnershipDecisions = new
     const { all } = yield* Drivers;
     const context = withManaged(all, given);
     const walker = yield* Walker;
-    const { mediumOf } = yield* Places;
+    const where = yield* Places;
     const discovered = yield* claimsOf(all, context);
     const claims = discovered.flatMap((one) => one.claims);
     const map = resolveOwnership(claims, precedenceOf(all), decisions);
@@ -286,10 +308,10 @@ export const survey = (given: SurveyContext, decisions: OwnershipDecisions = new
     const offered = yield* proposalsOf(all, owned, context);
     const moded = withModes(offered.proposals);
     const judged = [
-      ...judge(moded.proposals, map, { sheltered: context, mediumOf, graphs: offered.graphs }),
+      ...judge(moded.proposals, map, { sheltered: context, where, graphs: offered.graphs }),
       ...moded.refused,
     ];
-    const settled: Settled = { mediumOf, drivers: all, claims, decisions, sizes, context };
+    const settled: Settled = { where, drivers: all, claims, decisions, sizes, context };
     return {
       map,
       breakdowns: yield* breakdownsOf(all, owned),

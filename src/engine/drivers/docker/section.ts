@@ -1,6 +1,6 @@
 // config.json `docker`. Loaded without the driver (drivers/manifest.ts); no Node.
 import { Schema } from "effect";
-import { about, Days, defineSection } from "../../../domain/configSection.ts";
+import { about, Days, defineSection, scanFields } from "../../../domain/configSection.ts";
 
 export const DEFAULT_DOCKER_DAYS = 30;
 
@@ -13,6 +13,7 @@ export interface DockerConfig {
 
 export const dockerSection = defineSection({
   schema: Schema.Struct({
+    ...scanFields,
     keep: Schema.optionalKey(
       Schema.Array(Schema.NonEmptyString).annotate(
         about(

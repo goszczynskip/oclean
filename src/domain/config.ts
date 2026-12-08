@@ -1,4 +1,4 @@
-// Laws: tests/oracles/config.oracle.test.ts (CF1–CF5)
+// Laws: tests/oracles/config.oracle.test.ts (CF1–CF6), tests/oracles/configMedia.oracle.test.ts (CF7)
 // The owner's rules, resolved from config.json (configFile.ts): absolute paths, and each driver's
 // section as its own module resolves it (drivers/manifest.ts `sections`).
 import { join, normalize } from "node:path";
@@ -6,6 +6,8 @@ import { Result, Schema } from "effect";
 import { type SectionKey, sections } from "../engine/drivers/manifest.ts";
 import type { DriverId } from "../engine/ids.ts";
 import { AbsolutePath } from "./primitives.ts";
+import { mediaRefusals, scansOf } from "./driverMedia.ts";
+import type { Scan } from "./scan.ts";
 import {
   ConfigFile,
   DEFAULT_DISK_STRIP,
@@ -30,6 +32,8 @@ export interface Config extends DriverConfigs {
   // The driver the owner chose per contested path.
   readonly ownership: ReadonlyMap<AbsolutePath, DriverId>;
   readonly sources: Sources;
+  // What each driver of the manifest scans (driverMedia.ts).
+  readonly scans: ReadonlyArray<Scan>;
 }
 
 // `text` with a leading `~/` resolved against the home folder.
@@ -71,6 +75,7 @@ export const resolveConfig = (file: ConfigFile, home: AbsolutePath): Config => {
       ]),
     ),
     sources: sourcesOf(file),
+    scans: scansOf(file, at),
   };
 };
 
@@ -88,7 +93,7 @@ const sectionFolders = (key: SectionKey, file: ConfigFile) => {
   const section = sections[key] as unknown as {
     readonly folders: (given: unknown) => Readonly<Record<string, ReadonlyArray<string>>>;
   };
-  return Object.entries(section.folders(file[key])).map(
+  return Object.entries({ ...section.folders(file[key]), mounts: file[key]?.mounts ?? [] }).map(
     ([list, entries]) => [`${key}.${list}`, entries] as const,
   );
 };
@@ -105,7 +110,8 @@ export const refusedEntries = (file: ConfigFile, home: AbsolutePath): ReadonlyAr
 };
 
 // config.json as a run takes it: the old flat shape and the old global `ignore` refused, then the
-// schema, then two entries naming one folder; else the file and what it resolves to.
+// schema, then a medium a driver cannot scan (driverMedia.ts), then two entries naming one folder;
+// else the file and what it resolves to.
 export const loadConfig = (
   raw: unknown,
   home: AbsolutePath,
@@ -116,6 +122,8 @@ export const loadConfig = (
   if (ignored !== null) return Result.fail(ignored);
   const decoded = Schema.decodeUnknownResult(ConfigFile)(raw);
   if (Result.isFailure(decoded)) return Result.fail(decoded.failure.message);
+  const media = mediaRefusals(decoded.success);
+  if (media.length > 0) return Result.fail(media.join("; "));
   const refused = refusedEntries(decoded.success, home);
   if (refused.length > 0) return Result.fail(refused.join("; "));
   return Result.succeed({ file: decoded.success, config: resolveConfig(decoded.success, home) });

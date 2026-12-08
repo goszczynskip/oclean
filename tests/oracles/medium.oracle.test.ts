@@ -1,118 +1,41 @@
-// Where bytes live (laws M1–M4, owner decision 2026-12-08): every path has a medium, decided from
-// the mount table alone; no driver plans or acts on a medium it does not declare, nor an effect on
-// one it cannot act on; a folder of a medium no active driver works on is never read and is
-// reported once; a step whose paths moved to another medium (or mount) since it was planned stops.
+// Where bytes live (laws M1–M5, owner decisions 2026-12-08): every path has a medium, decided from
+// the mount table alone; no driver plans or acts outside where it scans (the media its config
+// section chose, else its defaults, and the mounts it named, never beyond what it supports), nor an
+// effect on a medium it cannot act on; a folder no active driver scans is never read and is
+// reported once, saying what to add; a walk run for one driver reads nothing on a mount it does not
+// scan, whatever another driver names; a step whose paths moved to another medium (or mount) since
+// it was planned stops.
 // Generated over mount tables as `mount` prints them on a Mac: OrbStack's NFS share in the home
 // folder, CoreDevice's DeviceFS, a NAS's SMB share, a USB stick, a read-only disk image, a macFUSE
 // mount, a simulator runtime's sealed volume, a second APFS volume in the home folder and a file
 // system nobody knows, each there or not, at planning and at acting; iCloud Drive's and
-// CloudStorage's folders are File Provider's.
-import { type Arbitrary, constantFrom, record, subarray } from "fast-check";
+// CloudStorage's folders are File Provider's; the repositories' and the cloud's sections choosing
+// any media (some they do not support: the run keeps within what they do) and naming any mounts.
+import { dirname } from "node:path";
+import { type Arbitrary, constantFrom, option, record, subarray } from "fast-check";
 import { differs, oracleProperty, pass, type Verdict } from "@tanstack/oracles";
 import { Effect, Layer } from "effect";
 import { recording, thrownVerdict } from "../support/oracle/thrown.ts";
-import { AbsolutePath, EpochSeconds } from "../../src/domain/primitives.ts";
+import {
+  folders,
+  ALL_MEDIA,
+  HOME,
+  LIB,
+  mediumOnly,
+  modelMedium,
+  MOUNT_KEYS,
+  type MountKey,
+  mountOver,
+  MOUNTS,
+  PATHS,
+  ROOTS,
+  tableOf,
+} from "../support/oracle/mounts.ts";
+import { AbsolutePath } from "../../src/domain/primitives.ts";
 import { isAtOrUnder } from "../../src/domain/paths.ts";
-import type { Medium, MountTable } from "../../src/domain/medium.ts";
+import type { Medium } from "../../src/domain/medium.ts";
+import type { ConfigFile } from "../../src/domain/configFile.ts";
 import type { ActionProposal } from "../../src/engine/action.ts";
-import type { GuardProbesApi } from "../../src/engine/guardEval.ts";
-
-const HOME = "/Users/h";
-const LIB = `${HOME}/Library`;
-
-// ---- the mount tables --------------------------------------------------------------------------
-
-// Always there: the sealed system volume, its data volume (where firmlinks lead), devfs.
-const BASE = [
-  "/dev/disk3s1s1 on / (apfs, sealed, local, read-only, journaled)",
-  "devfs on /dev (devfs, local, nobrowse)",
-  "/dev/disk3s6 on /System/Volumes/VM (apfs, local, noexec, journaled, noatime, nobrowse)",
-  "/dev/disk3s5 on /System/Volumes/Data (apfs, local, journaled, nobrowse, protect, root data)",
-  "map auto_home on /System/Volumes/Data/home (autofs, automounted, nobrowse)",
-];
-
-// What may be mounted, as `mount` prints it, where, and its medium in the owner's words.
-const MOUNTS = {
-  orbstack: {
-    line: `orbstack:/ on ${HOME}/OrbStack (nfs, nodev, nosuid, mounted by h)`,
-    at: `${HOME}/OrbStack`,
-    medium: "VmShare",
-    readOnly: false,
-  },
-  deviceFS: {
-    line: `devices -- file://${LIB}/Containers/com.apple.CoreDevice.CoreDeviceService/Data/ on ${LIB}/Developer/CoreDevice/DeviceFS (devicefs, local, nodev, nosuid, noowners, noatime, quarantine, nobrowse, fskit, mounted by h)`,
-    at: `${LIB}/Developer/CoreDevice/DeviceFS`,
-    medium: "Virtual",
-    readOnly: false,
-  },
-  smb: {
-    line: "//h@nas._smb._tcp.local/share on /Volumes/share (smbfs, nodev, nosuid, mounted by h)",
-    at: "/Volumes/share",
-    medium: "Network",
-    readOnly: false,
-  },
-  usb: {
-    line: "/dev/disk4s1 on /Volumes/USB (exfat, local, nodev, nosuid, noowners)",
-    at: "/Volumes/USB",
-    medium: "Removable",
-    readOnly: false,
-  },
-  image: {
-    line: "/dev/disk5s1 on /Volumes/Installer (hfs, local, nodev, nosuid, read-only, noowners, quarantine, mounted by h)",
-    at: "/Volumes/Installer",
-    medium: "Removable",
-    readOnly: true,
-  },
-  fuse: {
-    line: `h@host:/ on ${HOME}/remote (macfuse, nodev, nosuid, synchronous, mounted by h)`,
-    at: `${HOME}/remote`,
-    medium: "Virtual",
-    readOnly: false,
-  },
-  runtime: {
-    line: "/dev/disk6s1 on /Library/Developer/CoreSimulator/Volumes/iOS_23C54 (apfs, sealed, local, nodev, nosuid, read-only, journaled, noatime, nobrowse)",
-    at: "/Library/Developer/CoreSimulator/Volumes/iOS_23C54",
-    medium: "System",
-    readOnly: true,
-  },
-  work: {
-    line: `/dev/disk7s1 on ${HOME}/Work (apfs, local, journaled)`,
-    at: `${HOME}/Work`,
-    medium: "Local",
-    readOnly: false,
-  },
-  odd: {
-    line: `odd on ${HOME}/odd (oddfs, local)`,
-    at: `${HOME}/odd`,
-    medium: "Unknown",
-    readOnly: false,
-  },
-} as const satisfies Record<
-  string,
-  { line: string; at: string; medium: Medium; readOnly: boolean }
->;
-
-type MountKey = keyof typeof MOUNTS;
-const MOUNT_KEYS = Object.keys(MOUNTS) as Array<MountKey>;
-
-// The paths asked about, each with its medium when no mount is over it (a plain folder there).
-const PATHS = [
-  { path: `${HOME}/Workspace/a`, plain: "Local" },
-  { path: `${HOME}/OrbStack/docker`, plain: "Local" },
-  { path: `${LIB}/Developer/CoreDevice/DeviceFS/x`, plain: "Local" },
-  { path: "/Volumes/share/x", plain: "Local" },
-  { path: "/Volumes/USB/x", plain: "Local" },
-  { path: "/Volumes/Installer/x", plain: "Local" },
-  { path: `${HOME}/remote/x`, plain: "Local" },
-  { path: "/Library/Developer/CoreSimulator/Volumes/iOS_23C54/x", plain: "Local" },
-  { path: `${HOME}/Work/x`, plain: "Local" },
-  { path: `${HOME}/odd/x`, plain: "Local" },
-  { path: `${LIB}/Mobile Documents/com~apple~CloudDocs/f`, plain: "FileProvider" },
-  { path: `${LIB}/CloudStorage/Dropbox/d`, plain: "FileProvider" },
-  { path: "/usr/bin/x", plain: "System" },
-  { path: "/var/folders/ab/T/x", plain: "Local" },
-  { path: "/Applications/X.app", plain: "Local" },
-] as const satisfies ReadonlyArray<{ path: string; plain: Medium }>;
 
 const DRIVERS = [
   "docker",
@@ -133,6 +56,12 @@ const DRIVERS = [
 
 const EFFECTS = ["Trash", "Evict", "ToolCommand", "ReportOnly"] as const;
 
+// A section's choice: its `media` (null: left out) and the mounts it names.
+interface Choice {
+  readonly media: ReadonlyArray<Medium> | null;
+  readonly mounts: ReadonlyArray<MountKey>;
+}
+
 interface Plan {
   readonly planned: ReadonlyArray<MountKey>;
   readonly acting: ReadonlyArray<MountKey>;
@@ -140,7 +69,14 @@ interface Plan {
   readonly driver: (typeof DRIVERS)[number];
   readonly effect: (typeof EFFECTS)[number];
   readonly active: ReadonlyArray<(typeof DRIVERS)[number]>;
+  readonly repos: Choice;
+  readonly cloud: Choice;
 }
+
+const choiceArb: Arbitrary<Choice> = record({
+  media: option(subarray([...ALL_MEDIA]), { nil: null }),
+  mounts: subarray(MOUNT_KEYS, { maxLength: 3 }),
+});
 
 const historyArb: Arbitrary<Plan> = record({
   planned: subarray(MOUNT_KEYS),
@@ -149,18 +85,38 @@ const historyArb: Arbitrary<Plan> = record({
   driver: constantFrom(...DRIVERS),
   effect: constantFrom(...EFFECTS),
   active: subarray([...DRIVERS], { minLength: 1 }),
+  repos: choiceArb,
+  cloud: choiceArb,
 });
 
-const mountText = (keys: ReadonlyArray<MountKey>) =>
-  [...BASE, ...keys.map((key) => MOUNTS[key].line)].join("\n");
+const DEFAULTS: Choice = { media: null, mounts: [] };
+
+// A section's choice as the owner writes it in config.json (`~/` for the home folder's mounts).
+const written = (choice: Choice) => ({
+  ...(choice.media === null ? {} : { media: choice.media }),
+  mounts: choice.mounts.map((key) => MOUNTS[key].at.replace(`${HOME}/`, "~/")),
+});
 
 // ---- the model: the owner's words ---------------------------------------------------------------
 
-// Where each driver works: the cloud driver in File Provider's folders and on this disk, every other
-// one on this disk only. Nobody on a network, a VM's share, a made-up, the system's or an unknown
-// file system, nor on an external disk.
-const worksOn = (driver: string): ReadonlyArray<Medium> =>
-  driver === "cloud" ? ["FileProvider", "Local"] : ["Local"];
+// What each driver supports: the repositories on this disk, an external one, a file server's and a
+// VM's share; the cloud driver in File Provider's folders and on this disk; every other one on
+// this disk only. Nobody on a made-up, the system's or an unknown file system.
+const supports = (driver: string): ReadonlyArray<Medium> =>
+  driver === "repos"
+    ? ["Local", "Removable", "Network", "VmShare"]
+    : driver === "cloud"
+      ? ["FileProvider", "Local"]
+      : ["Local"];
+
+// What each scans when its section says nothing: the cloud driver File Provider's folders, every
+// other one this disk.
+const defaults = (driver: string): ReadonlyArray<Medium> =>
+  driver === "cloud" ? ["FileProvider"] : ["Local"];
+
+// The section's choice of a driver; the others choose nothing.
+const choiceOf = (plan: Plan, driver: string): Choice =>
+  driver === "repos" ? plan.repos : driver === "cloud" ? plan.cloud : DEFAULTS;
 
 // What each effect needs: the Trash (or a deletion) a writable disk with a Trash, this one or an
 // external one; an eviction File Provider; a tool's command a disk; a report nothing.
@@ -171,53 +127,25 @@ const effectNeeds = (effect: (typeof EFFECTS)[number], medium: Medium, readOnly:
   return (medium === "Local" || medium === "Removable") && !readOnly;
 };
 
-// The mount over a path, of those there.
-const mountOver = (keys: ReadonlyArray<MountKey>, path: string) =>
-  keys.find((key) => isAtOrUnder(path, MOUNTS[key].at)) ?? null;
-
-const modelMedium = (keys: ReadonlyArray<MountKey>, path: string) => {
-  const key = mountOver(keys, path);
-  const plain = PATHS.find((one) => one.path === path)?.plain ?? "Local";
-  // The system volume is sealed, read-only.
-  return key === null
-    ? { medium: plain as Medium, readOnly: plain === "System", at: null }
-    : { medium: MOUNTS[key].medium as Medium, readOnly: MOUNTS[key].readOnly, at: MOUNTS[key].at };
+// Whether the driver scans the path (law M2): within what it supports, on a medium it chose (its
+// section's, else its defaults), or at or under a mount it named and on that mount's medium.
+const scansModel = (plan: Plan, driver: string, keys: ReadonlyArray<MountKey>, path: string) => {
+  if (!plan.active.some((one) => one === driver)) return false;
+  const here = modelMedium(keys, path);
+  if (!supports(driver).includes(here.medium)) return false;
+  const choice = choiceOf(plan, driver);
+  if ((choice.media ?? defaults(driver)).includes(here.medium)) return true;
+  return choice.mounts.some((key) => {
+    const named = modelMedium(keys, MOUNTS[key].at);
+    return (
+      isAtOrUnder(path, MOUNTS[key].at) && named.medium === here.medium && named.at === here.at
+    );
+  });
 };
 
-// ---- production ---------------------------------------------------------------------------------
-
-const tableOf = async (keys: ReadonlyArray<MountKey>): Promise<MountTable> => {
-  const { mountLineCandidates } = await import("../../src/domain/mountLines.ts");
-  const { localTable } = await import("../../src/system/Places.ts");
-  const mounts = mountText(keys)
-    .split("\n")
-    .flatMap((line) => mountLineCandidates(line).slice(0, 1));
-  return {
-    ...localTable(HOME),
-    mounts,
-    firmlinks: ["/Users", "/Applications", "/Library", "/private", "/opt", "/Volumes"].map((one) =>
-      AbsolutePath.make(one),
-    ),
-    aliases: new Map([
-      [AbsolutePath.make("/var"), AbsolutePath.make("/private/var")],
-      [AbsolutePath.make("/tmp"), AbsolutePath.make("/private/tmp")],
-    ]),
-  };
-};
-
-// Every folder the paths name, and each mount point: what a walk from the roots finds.
-const folders = [
-  ...new Set(
-    [...PATHS.map((one) => one.path), ...MOUNT_KEYS.map((key) => MOUNTS[key].at)].flatMap((path) =>
-      path
-        .split("/")
-        .slice(1)
-        .map((_, index, parts) => `/${parts.slice(0, index + 1).join("/")}`),
-    ),
-  ),
-];
-
-const ROOTS = [HOME, "/Volumes", "/Library/Developer"].map((one) => AbsolutePath.make(one));
+// Some active driver scans it: where the walker goes.
+const anyScans = (plan: Plan, keys: ReadonlyArray<MountKey>, path: string) =>
+  plan.active.some((driver) => scansModel(plan, driver, keys, path));
 
 const drive = async (plan: Plan, observe: (checkpoint: string, value: unknown) => void) => {
   const { mediumOf } = await import("../../src/domain/medium.ts");
@@ -226,15 +154,24 @@ const drive = async (plan: Plan, observe: (checkpoint: string, value: unknown) =
   const { resolveOwnership } = await import("../../src/engine/ownership.ts");
   const { withMedium } = await import("../../src/engine/mediumGuard.ts");
   const { evaluate, GuardProbes } = await import("../../src/engine/guardEval.ts");
-  const { walkedMedia } = await import("../../src/engine/drivers/manifest.ts");
+  const { scansOf } = await import("../../src/domain/driverMedia.ts");
+  const { expand } = await import("../../src/domain/config.ts");
   const { Disk } = await import("../../src/system/Disk.ts");
-  const { Places } = await import("../../src/system/Places.ts");
+  const { Places, walkingAs } = await import("../../src/system/Places.ts");
   const { hostOver } = await import("../../src/engine/host.ts");
   const { DriverId, OwnerKey, ActionId, ActionKind } = await import("../../src/engine/ids.ts");
   const planned = await tableOf(plan.planned);
   const acting = await tableOf(plan.acting);
   const path = AbsolutePath.make(plan.path);
   const home = AbsolutePath.make(HOME);
+  const file = { repos: written(plan.repos), cloud: written(plan.cloud) } as unknown as ConfigFile;
+  const scans = scansOf(file, expand(home)).filter((scan) =>
+    plan.active.some((one) => one === scan.driver),
+  );
+  observe(
+    "chosen",
+    scans.filter((scan) => !scan.media.every((medium) => scan.supports.includes(medium))),
+  );
 
   // M1
   const at = mediumOf(planned, path);
@@ -272,19 +209,23 @@ const drive = async (plan: Plan, observe: (checkpoint: string, value: unknown) =
   } as const;
   const map = resolveOwnership([claim], [DriverId.make(plan.driver)]);
   const sheltered = { home, running: [] };
-  observe(
-    "refusal",
-    refusal(proposal, map, sheltered, (one) => mediumOf(planned, one)),
-  );
+  const where = {
+    mediumOf: (one: string) => mediumOf(planned, one),
+    scanOf: (driver: string) => scans.find((scan) => scan.driver === driver) ?? null,
+  };
+  observe("refusal", refusal(proposal, map, sheltered, where));
 
-  // M3: walks over the folders, with the active drivers' media walked.
+  // M3: walks over the folders, where the active drivers scan; M5: one for the repositories, one
+  // for the residual (where it is active).
   const asked: Array<string> = [];
+  const listed: Array<string> = [];
   const directory = { kind: "directory", size: 0, blocks: 0, dev: 1, ino: 1 } as const;
   const times = { mtimeMs: 0, ctimeMs: 0, atimeMs: 0 };
   const port = {
     table: async () => planned,
     list: async (dir: string) => {
       asked.push(dir);
+      listed.push(dir);
       return folders
         .filter((one) => one.startsWith(`${dir}/`) && !one.slice(dir.length + 1).includes("/"))
         .map((one) => ({ name: one.slice(dir.length + 1), folder: true }));
@@ -300,38 +241,28 @@ const drive = async (plan: Plan, observe: (checkpoint: string, value: unknown) =
       throw Object.assign(new Error("gone"), { code: "ENOENT" });
     },
   };
-  const walked = walkedMedia(plan.active);
-  const places = placesOver(port, planned, { home, walked });
+  const places = placesOver(port, planned, { home, scans });
   const layer = Layer.succeed(Places, places);
+  const before = asked.length;
   await Effect.runPromise(
     Effect.gen(function* () {
       return yield* (yield* Disk).findRepos(ROOTS, new Set());
-    }).pipe(Effect.provide(Disk.Live.pipe(Layer.provide(layer)))),
+    }).pipe(walkingAs("repos"), Effect.provide(Disk.Live.pipe(Layer.provide(layer)))),
   );
+  const byRepos = asked.slice(before);
   const host = hostOver(home, null, places);
-  await Effect.runPromise(host.newestChange(home));
+  const fromHome = asked.length;
+  await Effect.runPromise(host.newestChange(home).pipe(walkingAs("residual")));
+  const byResidual = asked.slice(fromHome);
   await Effect.runPromise(host.list(path));
   const first = await Effect.runPromise(places.skipped);
   const again = await Effect.runPromise(places.skipped);
-  observe("walk", { asked, skipped: first, again, walked: [...walked] });
+  observe("walk", { asked, listed, skipped: first, again, byRepos, byResidual });
 
   // M4: the step planned on the first table acts on the second.
   const guarded = withMedium(proposal, (one) => mediumOf(planned, one));
   const guard = guarded.guards.find((one) => one._tag === "SameMedium");
-  const unasked = Effect.die("not asked");
-  const probes: GuardProbesApi = {
-    processes: unasked,
-    identity: () => unasked,
-    newestChange: () => unasked,
-    realPath: () => unasked,
-    openFiles: () => unasked,
-    bundleIdAt: () => unasked,
-    installed: () => unasked,
-    onPath: () => unasked,
-    unsynced: () => unasked,
-    bootedSimulators: unasked,
-    medium: (one) => Effect.succeed(mediumOf(acting, one)),
-  };
+  const probes = mediumOnly((one) => mediumOf(acting, one));
   const probe =
     guard === undefined
       ? null
@@ -341,7 +272,6 @@ const drive = async (plan: Plan, observe: (checkpoint: string, value: unknown) =
           ),
         );
   observe("act", probe === null ? null : probe._tag);
-  void EpochSeconds;
 };
 
 // ---- the laws -----------------------------------------------------------------------------------
@@ -351,30 +281,41 @@ type Observations = ReadonlyArray<{ checkpoint: string; value: unknown }>;
 const seen = (observations: Observations, checkpoint: string): unknown =>
   observations.find((one) => one.checkpoint === checkpoint)?.value;
 
-// The mounts a walk from the roots meets whose medium no active driver works on.
-const unwalkedMet = (plan: Plan, walked: ReadonlyArray<string>) =>
-  plan.planned
-    .filter((key) => !walked.includes(MOUNTS[key].medium))
-    .filter((key) => ROOTS.some((root) => isAtOrUnder(MOUNTS[key].at, root)))
+// The mounts no active driver scans.
+const unscanned = (plan: Plan) =>
+  plan.planned.filter((key) => !anyScans(plan, plan.planned, MOUNTS[key].at));
+
+// Those a walk met: it listed the folder they are in.
+const unscannedMet = (plan: Plan, listed: ReadonlyArray<string>) =>
+  unscanned(plan)
+    .filter((key) => listed.includes(dirname(MOUNTS[key].at)))
     .map((key) => MOUNTS[key].at);
+
+// What a walk run for the driver read on a mount the driver does not scan.
+const strayed = (plan: Plan, driver: string, asked: ReadonlyArray<string>) =>
+  asked.filter((path) => {
+    const key = mountOver(plan.planned, path);
+    return key !== null && !scansModel(plan, driver, plan.planned, MOUNTS[key].at);
+  });
 
 const check = (plan: Plan, observations: Observations): Verdict => {
   const expected = modelMedium(plan.planned, plan.path);
   const medium = seen(observations, "medium") as { medium: Medium; readOnly: boolean };
   const reason = seen(observations, "refusal") as string | null;
   const allowed =
-    worksOn(plan.driver).includes(expected.medium) &&
+    scansModel(plan, plan.driver, plan.planned, plan.path) &&
     effectNeeds(plan.effect, expected.medium, expected.readOnly);
   const walk = seen(observations, "walk") as {
     asked: ReadonlyArray<string>;
+    listed: ReadonlyArray<string>;
     skipped: ReadonlyArray<{ path: string; reason: string }>;
     again: ReadonlyArray<{ path: string; reason: string }>;
-    walked: ReadonlyArray<string>;
+    byRepos: ReadonlyArray<string>;
+    byResidual: ReadonlyArray<string>;
   };
-  const unwalked = plan.planned.filter((key) => !walk.walked.includes(MOUNTS[key].medium));
   const later = modelMedium(plan.acting, plan.path);
   const moved = later.medium !== expected.medium || later.at !== expected.at;
-  const met = unwalkedMet(plan, walk.walked);
+  const met = unscannedMet(plan, walk.listed);
   return (
     differs(
       "medium",
@@ -383,26 +324,32 @@ const check = (plan: Plan, observations: Observations): Verdict => {
       { medium: expected.medium, readOnly: expected.readOnly },
     ) ??
     differs(
+      "chosen",
+      "M2 what a driver scans is within what it supports, whatever its section names",
+      seen(observations, "chosen"),
+      [],
+    ) ??
+    differs(
       "refusal",
-      "M2 a proposal is refused, saying where the path is, exactly when its driver does not work on the path's medium or its effect cannot act there",
+      "M2 a proposal is refused, saying where the path is, exactly when its driver does not scan it (not active, a medium it did not choose nor on a mount it named, or one it does not support) or its effect cannot act there",
       reason !== null && reason.includes(" is on "),
       !allowed,
     ) ??
     differs(
       "walk",
-      "M3 no walk reads anything on a mount whose medium no active driver works on",
-      walk.asked.filter((path) => unwalked.some((key) => isAtOrUnder(path, MOUNTS[key].at))),
+      "M3 no walk reads anything on a mount no active driver scans",
+      walk.asked.filter((path) => unscanned(plan).some((key) => isAtOrUnder(path, MOUNTS[key].at))),
       [],
     ) ??
     differs(
       "walk",
-      "M3 each such mount a walk met is reported skipped, once, saying what it is",
+      "M3 each such mount a walk met (it listed the folder it is in) is reported skipped, once, saying no driver scans it",
       met
         .toSorted()
         .map((path) => [
           path,
           walk.skipped.filter((one) => one.path === path).length,
-          walk.skipped.find((one) => one.path === path)?.reason.endsWith("no driver works there"),
+          walk.skipped.find((one) => one.path === path)?.reason.includes(": no driver "),
         ]),
       met.toSorted().map((path) => [path, 1, true]),
     ) ??
@@ -411,6 +358,15 @@ const check = (plan: Plan, observations: Observations): Verdict => {
       "M3 a place is reported once however often it is asked",
       walk.again,
       walk.skipped,
+    ) ??
+    differs(
+      "walk",
+      "M5 a walk run for a driver reads nothing on a mount that driver does not scan, whatever mounts or media another driver names",
+      {
+        repos: strayed(plan, "repos", walk.byRepos),
+        residual: strayed(plan, "residual", walk.byResidual),
+      },
+      { repos: [], residual: [] },
     ) ??
     differs(
       "act",
@@ -432,6 +388,8 @@ const FIXED: ReadonlyArray<{ readonly name: string; readonly history: Plan }> = 
       driver: "residual",
       effect: "ReportOnly",
       active: [...DRIVERS],
+      repos: DEFAULTS,
+      cloud: DEFAULTS,
     },
   },
   {
@@ -443,6 +401,8 @@ const FIXED: ReadonlyArray<{ readonly name: string; readonly history: Plan }> = 
       driver: "cloud",
       effect: "Evict",
       active: ["cloud", "repos"],
+      repos: DEFAULTS,
+      cloud: DEFAULTS,
     },
   },
   {
@@ -454,6 +414,8 @@ const FIXED: ReadonlyArray<{ readonly name: string; readonly history: Plan }> = 
       driver: "devToolData",
       effect: "Trash",
       active: [...DRIVERS],
+      repos: DEFAULTS,
+      cloud: DEFAULTS,
     },
   },
   {
@@ -465,6 +427,8 @@ const FIXED: ReadonlyArray<{ readonly name: string; readonly history: Plan }> = 
       driver: "repos",
       effect: "Trash",
       active: ["repos"],
+      repos: DEFAULTS,
+      cloud: DEFAULTS,
     },
   },
   {
@@ -476,6 +440,8 @@ const FIXED: ReadonlyArray<{ readonly name: string; readonly history: Plan }> = 
       driver: "devToolData",
       effect: "Trash",
       active: [...DRIVERS],
+      repos: DEFAULTS,
+      cloud: DEFAULTS,
     },
   },
   {
@@ -487,6 +453,8 @@ const FIXED: ReadonlyArray<{ readonly name: string; readonly history: Plan }> = 
       driver: "residual",
       effect: "ReportOnly",
       active: ["residual"],
+      repos: DEFAULTS,
+      cloud: DEFAULTS,
     },
   },
   {
@@ -498,6 +466,73 @@ const FIXED: ReadonlyArray<{ readonly name: string; readonly history: Plan }> = 
       driver: "packageManagers",
       effect: "Trash",
       active: ["packageManagers"],
+      repos: DEFAULTS,
+      cloud: DEFAULTS,
+    },
+  },
+  {
+    name: "a repository on an external disk the repositories' section chose is planned",
+    history: {
+      planned: ["usb"],
+      acting: ["usb"],
+      path: "/Volumes/USB/x",
+      driver: "repos",
+      effect: "Trash",
+      active: ["repos"],
+      repos: { media: ["Local", "Removable"], mounts: [] },
+      cloud: DEFAULTS,
+    },
+  },
+  {
+    name: "OrbStack's share named by the repositories only: they report there, the residual never walks it",
+    history: {
+      planned: ["orbstack"],
+      acting: ["orbstack"],
+      path: `${HOME}/OrbStack/docker`,
+      driver: "repos",
+      effect: "ReportOnly",
+      active: [...DRIVERS],
+      repos: { media: null, mounts: ["orbstack"] },
+      cloud: DEFAULTS,
+    },
+  },
+  {
+    name: "a repository on a NAS the repositories scan is never trashed there",
+    history: {
+      planned: ["smb"],
+      acting: ["smb"],
+      path: "/Volumes/share/x",
+      driver: "repos",
+      effect: "Trash",
+      active: ["repos", "residual"],
+      repos: { media: ["Local", "Network"], mounts: [] },
+      cloud: DEFAULTS,
+    },
+  },
+  {
+    name: "the cloud's section asks for the system volume and DeviceFS: it scans neither",
+    history: {
+      planned: ["runtime", "deviceFS"],
+      acting: ["runtime", "deviceFS"],
+      path: "/Library/Developer/CoreSimulator/Volumes/iOS_23C54/x",
+      driver: "cloud",
+      effect: "ReportOnly",
+      active: ["cloud", "residual"],
+      repos: DEFAULTS,
+      cloud: { media: ["System", "Virtual"], mounts: ["runtime", "deviceFS"] },
+    },
+  },
+  {
+    name: "Google Drive's cache on this disk: the cloud driver by default does not plan there",
+    history: {
+      planned: [],
+      acting: [],
+      path: `${HOME}/Workspace/a`,
+      driver: "cloud",
+      effect: "ReportOnly",
+      active: [...DRIVERS],
+      repos: DEFAULTS,
+      cloud: DEFAULTS,
     },
   },
 ];
@@ -506,11 +541,11 @@ oracleProperty<Plan, null>({
   id: "medium",
   law: {
     statement:
-      "For every mount table (OrbStack's share, DeviceFS, an SMB share, a USB stick, a read-only image, macFUSE, a simulator runtime, a second APFS volume, an unknown file system, each there or not) every path has a medium (M1); a proposal is refused, saying where, exactly when its driver does not work on that medium or its effect cannot act there (M2); no walk reads anything on a mount no active driver works on, and each one met is reported skipped once (M3); a step stops when a path's medium or mount changed between planning and acting, and only then (M4)",
+      "For every mount table (OrbStack's share, DeviceFS, an SMB share, a USB stick, a read-only image, macFUSE, a simulator runtime, a second APFS volume, an unknown file system, each there or not) and every choice of the repositories' and the cloud's sections (any media, some unsupported, any mounts), every path has a medium (M1); what a driver scans is within what it supports, and a proposal is refused, saying where, exactly when its driver does not scan the path (a medium it did not choose and on no mount it named, or one it does not support) or its effect cannot act there (M2); no walk reads anything on a mount no active driver scans, and each one met is reported skipped once, saying no driver scans it (M3); a step stops when a path's medium or mount changed between planning and acting, and only then (M4); a walk run for one driver (the repositories' search, the residual's look at the newest change) reads nothing on a mount that driver does not scan, whatever another names (M5)",
     authority:
-      "owner decision 2026-12-08 (media: Local, Network, VmShare, FileProvider, Virtual, System, Removable, Unknown; drivers declare theirs, effects what they need; walks only into active drivers' media; act-time re-check); owner report 2026-12-08 (~/OrbStack's NFS share timed out and failed the measurement)",
+      "owner decision 2026-12-08 (media: Local, Network, VmShare, FileProvider, Virtual, System, Removable, Unknown; drivers declare theirs, effects what they need; walks only into active drivers' media; act-time re-check); owner decision 2026-12-08, later (what a driver scans is configurable per driver within what it supports: repos Local, Removable, Network, VmShare, by default Local; cloud FileProvider and Local, by default FileProvider; the others Local; `mounts` besides; adding a mount to one driver never makes another descend into it; no Trash on a share); owner report 2026-12-08 (~/OrbStack's NFS share timed out and failed the measurement)",
     limits:
-      "Fixed mount shapes over one home; File Provider's folders by path (iCloud Drive's, CloudStorage's), Desktop and Documents' links are tests/host-errors.test.ts's and Places.ts's; time-outs and errors inside a walk are tests/host-errors.test.ts's (F1, F2); a medium's protection words are tests/engine-guards.test.ts's",
+      "Fixed mount shapes over one home; File Provider's folders by path (iCloud Drive's, CloudStorage's), Desktop and Documents' links are tests/host-errors.test.ts's and Places.ts's; time-outs and errors inside a walk are tests/host-errors.test.ts's (F1, F2); a medium's protection words are tests/engine-guards.test.ts's; only the repositories' and the cloud's sections choose (the others' choice is their defaults); M5 is shown on the search for repositories and the newest change, the walker (sizing) and the app inventory go where any driver scans; the engine's dropping of a claim outside its driver's scan is tests/engine-cloud.test.ts's; what config.json may name is tests/oracles/configMedia.oracle.test.ts's (CF7)",
   },
   owns: [
     "src/domain/medium.ts#mediumOf",
@@ -519,6 +554,9 @@ oracleProperty<Plan, null>({
     "src/engine/refusal.ts#refusal",
     "src/engine/mediumGuard.ts#withMedium",
     "src/system/Places.ts#placesOver",
+    "src/domain/scan.ts#covers",
+    "src/domain/scan.ts#scanRefusal",
+    "src/domain/scan.ts#notScannedReason",
   ],
   histories: { arbitrary: historyArb, runs: 400, fixedSeeds: [1, 2], fixed: FIXED },
   model: () => null,

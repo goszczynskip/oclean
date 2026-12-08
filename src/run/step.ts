@@ -31,7 +31,7 @@ import type { Archiver } from "../system/Archiver.ts";
 import type { Branches } from "../system/Branches.ts";
 import type { Disk } from "../system/Disk.ts";
 import type { Git } from "../system/Git.ts";
-import { Places } from "../system/Places.ts";
+import { Places, walkingAs } from "../system/Places.ts";
 import { Place } from "../system/Place.ts";
 import { Settings } from "../system/Settings.ts";
 import { Store } from "../store/Store.ts";
@@ -156,11 +156,14 @@ const verifyWith = (driver: Driver, step: Step, spec: DriverStepSpec, now: Epoch
     if (outside !== null) return stopFor(outside);
     const map = yield* (yield* Surveyed).ownership(yield* scopeOfRun(step));
     const sheltered = { home, running: yield* runningNow };
-    const { mediumOf } = yield* Places;
+    // Where it is now and what its driver scans now (law M2, at act time too).
+    const where = yield* Places;
     const refused =
-      refusal(action, map, sheltered, mediumOf) ?? (yield* realRefusal(action, sheltered));
+      refusal(action, map, sheltered, where) ?? (yield* realRefusal(action, sheltered));
     if (refused !== null) return stopFor(refused);
-    const verdict = yield* driver.verify(action, { ...sheltered, map, attended: attendedOf(step) });
+    const verdict = yield* driver
+      .verify(action, { ...sheltered, map, attended: attendedOf(step) })
+      .pipe(walkingAs(driver.id));
     if (verdict._tag === "Go") return verdict.leftOut ?? [];
     return { reason: verdict.reasons.join("; "), blocker: verdict.blockers?.[0] ?? null };
   });
@@ -211,5 +214,7 @@ export const execute = (step: Step, spec: DriverStepSpec, discardChanges: boolea
       return yield* new CommandFailed({ command: spec.driver, message: "driver not available" });
     }
     const context = { runId: step.runId, stepNo: step.no, discardChanges };
-    return yield* driver.execute(fromStep(spec), context).pipe(Effect.mapError(asCommandFailed));
+    return yield* driver
+      .execute(fromStep(spec), context)
+      .pipe(Effect.mapError(asCommandFailed), walkingAs(driver.id));
   });

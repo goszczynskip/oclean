@@ -3,7 +3,8 @@
 // (config.json's keep lists, holds) show with a lock and why, at the end of their category in a
 // greyed Kept group, closed until clicked; Ignore puts an owner in its driver's keep list, the one
 // list the settings show as "Always keep" (an app by its icon and name), and Stop keeping takes it
-// out again.
+// out again. Owner decision 2026-12-08: the settings show where each driver scans, its media and
+// mounts, each added or removed in the draft and saved as the CLI reads them.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -29,6 +30,18 @@ const appsKeptBecome = async (config: string, wanted: ReadonlyArray<string>) => 
 };
 
 const ALWAYS_KEEP = { selector: "h1, h2, h3, h4, span, div", text: "Always keep" };
+const WHERE_SCAN = { selector: "h1, h2, h3, h4, span, div", text: "Where drivers scan" };
+
+const reposMedia = (config: string): unknown =>
+  (JSON.parse(readFileSync(config, "utf8")) as { repos: { media?: unknown } }).repos.media;
+
+const reposMediaBecome = async (config: string, wanted: ReadonlyArray<string>) => {
+  const until = Date.now() + 20_000;
+  while (Date.now() < until && JSON.stringify(reposMedia(config)) !== JSON.stringify(wanted)) {
+    await sleep(250);
+  }
+  return reposMedia(config);
+};
 
 describe("kept owners, and the one keep list", () => {
   let fixture: Fixture;
@@ -124,5 +137,25 @@ describe("kept owners, and the one keep list", () => {
     assert.deepEqual(await appsKeptBecome(world.config, [KEPT.bundleId]), [KEPT.bundleId]);
     await app.page.screenshot("09-unkept", await disk.panelRect());
     await assertNoRun(app, "keeping and un-keeping start no run");
+  });
+
+  test("the settings show where each driver scans; an external disk added for the repositories is saved", async () => {
+    const { app, disk, world } = fixture;
+    await app.page.click({ selector: 'button[aria-label="Settings"]' });
+    await app.page.waitForTarget(WHERE_SCAN, 30_000);
+    await app.page.reveal(WHERE_SCAN);
+    await app.page.screenshot("10-settings-scan");
+    assert.equal(reposMedia(world.config), undefined, "the fixture's config says nothing");
+    await app.page.click({ selector: "button", text: "Removable" });
+    await app.page.reveal(WHERE_SCAN);
+    await app.page.screenshot("11-settings-scan-added");
+    await app.page.click({ selector: "button", text: "Save" });
+    assert.deepEqual(await reposMediaBecome(world.config, ["Local", "Removable"]), [
+      "Local",
+      "Removable",
+    ]);
+    await app.page.screenshot("12-settings-scan-saved");
+    await disk.open();
+    await assertNoRun(app, "choosing where a driver scans starts no run");
   });
 });

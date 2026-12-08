@@ -25,7 +25,10 @@ import { Host } from "../engine/host.ts";
 import type { Platform as EnginePlatform } from "../engine/ids.ts";
 import { macAppInventory } from "../engine/macos/appInventory.ts";
 import { liveRunner, macGuardProbes } from "../engine/macos/guardProbes.ts";
-import { Drivers, platformMedia } from "../engine/registry.ts";
+import { Drivers, platformScans } from "../engine/registry.ts";
+import { scansOf } from "../domain/driverMedia.ts";
+import { expand } from "../domain/config.ts";
+import type { Scan } from "../domain/scan.ts";
 import { Places } from "../system/Places.ts";
 import { tracedDriver, tracedWalker } from "../engine/traced.ts";
 import { Walker } from "../engine/walker.ts";
@@ -151,20 +154,32 @@ const storeLayer = (place: PlaceApi, sync: boolean) => {
   return recorded.pipe(Layer.provideMerge(store));
 };
 
-// This run's places: the mount table read once, every folder read through them; only the media
-// this platform's drivers work on are walked (system/Places.ts).
-const places = Layer.unwrap(
-  Effect.map(Effect.service(Place), (place) =>
-    Places.live({ home: place.home, walked: platformMedia(process.platform as EnginePlatform) }),
-  ),
+// This run's places: the mount table read once, every folder read through them; only where this
+// platform's drivers scan, as config.json chooses (none: their defaults), is walked
+// (system/Places.ts).
+const placesOf = <R>(scans: (home: AbsolutePath) => Effect.Effect<ReadonlyArray<Scan>, never, R>) =>
+  Layer.unwrap(
+    Effect.gen(function* () {
+      const { home } = yield* Place;
+      const all = yield* scans(home);
+      return Places.live({ home, scans: platformScans(process.platform as EnginePlatform, all) });
+    }),
+  );
+
+const configuredPlaces = placesOf(() =>
+  Effect.map(Effect.service(Settings), (one) => one.config.scans),
 );
 
+// Before there is a config (`discover`): every driver's defaults.
+const defaultPlaces = placesOf((home) => Effect.succeed(scansOf(null, expand(home))));
+
 // The program's own system services, shared by the commands and the engine.
-const system = Layer.unwrap(
-  Effect.map(Effect.service(Place), (place) =>
-    Layer.mergeAll(Git.Live, Branches.Live, Disk.placed(place), Archiver.Live),
-  ),
-).pipe(Layer.provideMerge(places));
+const system = <E, R>(places: Layer.Layer<Places, E, R>) =>
+  Layer.unwrap(
+    Effect.map(Effect.service(Place), (place) =>
+      Layer.mergeAll(Git.Live, Branches.Live, Disk.placed(place), Archiver.Live),
+    ),
+  ).pipe(Layer.provideMerge(places));
 
 // Closing apps as their profiles say; a confined program closes only the apps of its own home
 // (a fixture's throwaway app, Place.ts).
@@ -180,6 +195,7 @@ const appControl = Layer.unwrap(
 
 const liveLayer = (configFile: string, options: LiveOptions) => {
   const settings = Settings.layer(configFile).pipe(Layer.provide(ConfigFiles.Live));
+  const services = system(configuredPlaces.pipe(Layer.provide(settings)));
   const fromSettings = Layer.unwrap(
     Effect.gen(function* () {
       const place = yield* Place;
@@ -192,11 +208,11 @@ const liveLayer = (configFile: string, options: LiveOptions) => {
         Layer.provideMerge(store),
       );
     }),
-  ).pipe(Layer.provide(Layer.mergeAll(settings, system)));
+  ).pipe(Layer.provide(Layer.mergeAll(settings, services)));
   return Layer.mergeAll(
     settings,
     fromSettings,
-    system,
+    services,
     appControl,
     ConfigFiles.Live,
     Messenger.Live,
@@ -226,5 +242,6 @@ export const configAndStore = (changes?: string) => ({
 // The config file as written, the disk and git, for `discover`, which runs
 // before there is a config.
 export const configAndDisk = () => ({
-  layer: () => Layer.mergeAll(ConfigFiles.Live, system).pipe(Layer.provideMerge(Place.layer)),
+  layer: () =>
+    Layer.mergeAll(ConfigFiles.Live, system(defaultPlaces)).pipe(Layer.provideMerge(Place.layer)),
 });

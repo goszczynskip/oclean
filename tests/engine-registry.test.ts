@@ -199,7 +199,7 @@ describe("the full macOS registry", () => {
       why: "",
     };
     assert.notEqual(
-      refusal(reaching, found.map, { home: HOME, running: [] }, localPlaces(HOME).mediumOf),
+      refusal(reaching, found.map, { home: HOME, running: [] }, localPlaces(HOME)),
       null,
     );
     // And no proposal of the survey deletes in it but the cloud driver's.

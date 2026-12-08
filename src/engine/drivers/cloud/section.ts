@@ -1,6 +1,6 @@
 // config.json `cloud`. Loaded without the driver (drivers/manifest.ts); no Node.
 import { Schema } from "effect";
-import { about, Days, defineSection } from "../../../domain/configSection.ts";
+import { about, Days, defineSection, scanFields } from "../../../domain/configSection.ts";
 
 export const DEFAULT_CLOUD_IDLE_DAYS = 90;
 
@@ -11,6 +11,7 @@ export interface CloudConfig {
 
 export const cloudSection = defineSection({
   schema: Schema.Struct({
+    ...scanFields,
     idle_days: Schema.optionalKey(
       Days.annotate(
         about(

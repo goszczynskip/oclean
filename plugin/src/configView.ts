@@ -8,6 +8,15 @@ import type { Config } from "./rpc.ts";
 
 export type { KeepEntry };
 
+// Where each driver scans (src/domain/driverMedia.ts): its rows, edited as the CLI reads them.
+export {
+  type ScanRow,
+  scanRows,
+  withMedium as withScannedMedium,
+  withMount as withScannedMount,
+} from "../../src/domain/driverMedia.ts";
+export { type Medium, mediumWords } from "../../src/domain/medium.ts";
+
 export interface KeepGroup {
   // The section whose `keep` it is: `apps`, `repos`, `docker`.
   readonly section: KeepEntry["section"];

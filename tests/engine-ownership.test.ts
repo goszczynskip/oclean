@@ -223,7 +223,7 @@ describe("refusal", () => {
         trash("appFootprint", "slack", cache),
         map,
         { home: HOME, running: [] },
-        localPlaces(HOME).mediumOf,
+        localPlaces(HOME),
       ),
       null,
     );
@@ -234,7 +234,7 @@ describe("refusal", () => {
       trash("residual", "unclaimed", AbsolutePath.make(`${drive}/big.mov`)),
       map,
       { home: HOME, running: [] },
-      localPlaces(HOME).mediumOf,
+      localPlaces(HOME),
     );
     assert.match(why ?? "", /cloud folder/);
   });
@@ -244,7 +244,7 @@ describe("refusal", () => {
       trash("residual", "unclaimed", at("Library")),
       map,
       { home: HOME, running: [] },
-      localPlaces(HOME).mediumOf,
+      localPlaces(HOME),
     );
     assert.match(why ?? "", /holds/);
   });
@@ -255,7 +255,7 @@ describe("refusal", () => {
         trash("residual", "unclaimed", HOME),
         map,
         { home: HOME, running: [] },
-        localPlaces(HOME).mediumOf,
+        localPlaces(HOME),
       ),
       null,
     );

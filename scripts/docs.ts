@@ -11,6 +11,7 @@ import { ConfigFile, DEFAULT_SOURCES, sectionKeys } from "../src/domain/configFi
 import {
   claimOrder,
   driverEntry,
+  mediaOf,
   type SectionKey,
   sections as driverSections,
 } from "../src/engine/drivers/manifest.ts";
@@ -128,6 +129,8 @@ const switchText = (id: string) => {
   return `${own}${category}${kinds.join("")}`;
 };
 
+const codeList = (all: ReadonlyArray<string>) => all.map((one) => `\`${one}\``).join(", ");
+
 const driverRow = (id: string) => {
   const entry = driverEntry(id);
   const label = entry?.label ?? id;
@@ -137,8 +140,9 @@ const driverRow = (id: string) => {
   );
   const daily =
     entry?.ownSwitch === true ? `${onOff(switchedOn(NO_SOURCES, id, ""))}${kinds.join("")}` : "—";
-  const media = (entry?.media ?? []).map((medium) => `\`${medium}\``).join(", ");
-  return `| \`${id}\` | ${label} | ${shown} | ${media} | ${switchText(id)} | ${daily} |`;
+  const media = mediaOf(id);
+  const chosen = media.chosenIn === undefined ? "—" : `\`${media.chosenIn}\``;
+  return `| \`${id}\` | ${label} | ${shown} | ${codeList(media.supports)} | ${codeList(media.defaults)} | ${chosen} | ${switchText(id)} | ${daily} |`;
 };
 
 // config.json's category keys and what each is without a key.
@@ -155,11 +159,13 @@ const CATEGORY_KEYS = {
 
 const drivers = () =>
   [
-    "| Driver | Label | Shown in | Works on | `sources` switch | Without `sources` |",
-    "|---|---|---|---|---|---|",
+    "| Driver | Label | Shown in | Supports | Scans by default | Chosen in | `sources` switch | Without `sources` |",
+    "|---|---|---|---|---|---|---|---|",
     ...claimOrder.map((id) => driverRow(id)),
     "",
-    "Works on: the media (where the bytes live) a driver plans and acts on; no walk goes into a medium no driver works on (`Network`, `VmShare` such as OrbStack's `~/OrbStack`, `Virtual`, `System`, `Removable`, `Unknown`), and the measurement lists each such place as not scanned.",
+    "Supports: the media (where the bytes live) a driver's code can work on; it scans its defaults unless its section (Chosen in) says `media` (a list of media it supports, replacing the defaults, `[]` for none) or names `mounts` (mount points or folders it may enter besides, when their medium is one it supports). A medium it does not support is refused when config.json is loaded, naming the driver and what it supports; a mount on such a medium is not entered. A driver plans and acts only where it scans, each effect only where it can act (nothing is trashed, deleted or run by a tool on a `Network` or `VmShare` share: they have no Trash macOS keeps for certain); a Sealed cloud folder or an excluded mount stands wherever it is. No walk goes into a place no active driver scans (`Virtual`, `System` and `Unknown` never), and the measurement lists each such place as not scanned, with what to add to scan it.",
+    "",
+    'For example, repositories on an external disk and in one OrbStack machine, and iCloud Drive with the legacy Dropbox folder and Google Drive\'s cache: `"repos": { …, "media": ["Local", "Removable"], "mounts": ["~/OrbStack"] }`, `"cloud": { "media": ["FileProvider", "Local"] }`.',
     "",
     `Category keys, without \`sources\`: ${Object.entries(CATEGORY_KEYS)
       .map(([key, on]) => `\`${key}\` ${onOff(on)}`)

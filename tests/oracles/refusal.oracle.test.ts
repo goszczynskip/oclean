@@ -275,7 +275,7 @@ oracleProperty<RefusalHistory, null>({
     );
     observe(
       "refusal",
-      refusal(proposalOf(plan), map, { home: HOME, running: [] }, localPlaces(HOME).mediumOf),
+      refusal(proposalOf(plan), map, { home: HOME, running: [] }, localPlaces(HOME)),
     );
   }),
   check: (plan, observations): Verdict => {

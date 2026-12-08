@@ -27,8 +27,13 @@ import { duWalker } from "../src/engine/walkerDu.ts";
 import { Disk } from "../src/system/Disk.ts";
 import { fingerprint } from "../src/system/fingerprint.ts";
 import { type FolderPort, nodePort } from "../src/system/mountTable.ts";
-import { localTable, Places, type PlacesApi, placesOver } from "../src/system/Places.ts";
-import { MEDIA } from "../src/domain/medium.ts";
+import {
+  everywhere,
+  localTable,
+  Places,
+  type PlacesApi,
+  placesOver,
+} from "../src/system/Places.ts";
 
 const home = AbsolutePath.make(realpathSync(mkdtempSync(join(tmpdir(), "oclean-mounts-"))));
 const at = (relative: string) => AbsolutePath.make(join(home, relative));
@@ -91,7 +96,11 @@ const doubled = (asked: Array<string>): FolderPort => {
 };
 
 const placesOf = (asked: Array<string>) =>
-  placesOver(doubled(asked), table, { home, walked: new Set(["Local"]), limits });
+  placesOver(doubled(asked), table, {
+    home,
+    scans: [{ ...everywhere, media: ["Local"] }],
+    limits,
+  });
 
 const noCache = { known: Effect.succeed(new Map()), record: () => Effect.void };
 
@@ -200,7 +209,7 @@ describe("F2: no Host operation fails, and what it notes names its path", () => 
           const folder = at("Workspace");
           const places: PlacesApi = placesOver(failing(how, folder), localTable(home), {
             home,
-            walked: new Set(MEDIA),
+            scans: [everywhere],
             limits: { ...CALL_LIMIT_MS, Local: 20 },
           });
           const host = hostOver(home, null, places);

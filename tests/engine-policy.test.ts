@@ -177,18 +177,15 @@ describe("refusal", () => {
       ...base,
       effect: { _tag: "ReportOnly", hint: "swap", open: null },
     };
-    assert.equal(
-      refusal(notice, map, { home: HOME, running: [] }, localPlaces(HOME).mediumOf),
-      null,
-    );
+    assert.equal(refusal(notice, map, { home: HOME, running: [] }, localPlaces(HOME)), null);
     const trash: ActionProposal = { ...base, effect: { _tag: "Trash", paths: [vm] } };
     assert.match(
-      refusal(trash, map, { home: HOME, running: [] }, localPlaces(HOME).mediumOf) ?? "",
+      refusal(trash, map, { home: HOME, running: [] }, localPlaces(HOME)) ?? "",
       /inside \/private/,
     );
     const stranger = { ...notice, owner: slack };
     assert.match(
-      refusal(stranger, map, { home: HOME, running: [] }, localPlaces(HOME).mediumOf) ?? "",
+      refusal(stranger, map, { home: HOME, running: [] }, localPlaces(HOME)) ?? "",
       /not owned by Slack/,
     );
   });

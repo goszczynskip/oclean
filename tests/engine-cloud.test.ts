@@ -33,6 +33,7 @@ import { localPlaces } from "../src/system/Places.ts";
 const drive = at("Library/Mobile Documents/com~apple~CloudDocs");
 const oneDrive = at("Library/CloudStorage/OneDrive-Acme");
 const legacy = at("Acme Dropbox");
+const driveCache = at("Library/Application Support/Google/DriveFS");
 
 // In iCloud Drive's Photos: an idle file, a recent one, an idle pinned one
 // and one too small to bother; in OneDrive's Team folder, an idle film.
@@ -107,6 +108,7 @@ const world = {
       [at("Documents")]: ["repo"],
       [at("Documents/repo")]: [".npm"],
       [legacy]: ["Team"],
+      [driveCache]: ["content_cache"],
     },
   },
   sizes: {
@@ -311,8 +313,7 @@ describe("Sealed boundaries", () => {
       why: "",
     });
     assert.match(
-      refusal(proposal, surveyed.map, { home: HOME, running: [] }, localPlaces(HOME).mediumOf) ??
-        "",
+      refusal(proposal, surveyed.map, { home: HOME, running: [] }, localPlaces(HOME)) ?? "",
       /cloud folder/,
     );
   });
@@ -321,6 +322,46 @@ describe("Sealed boundaries", () => {
     const cloud = (await surveyOf(world)).proposals.filter((one) => one.owner.driver === "cloud");
     assert.ok(
       cloud.every((one) => one.effect._tag === "ReportOnly" || one.effect._tag === "Evict"),
+    );
+  });
+});
+
+// What the cloud driver scans as config.json says (owner decision 2026-12-08): by default File
+// Provider's folders only; `cloud.media` may add this disk, where the legacy Dropbox folder and
+// Google Drive's cache are.
+const scanning = (cloud: object) => ({
+  ...world,
+  host: {
+    ...world.host,
+    scans: resolveConfig({ ...configFile, cloud }, HOME).scans,
+  },
+});
+
+// Something is planned at or under the folder.
+const plansIn = (surveyed: Awaited<ReturnType<typeof surveyOf>>, folder: string) =>
+  surveyed.proposals.some((one) => one.targets.some((path) => path.startsWith(folder)));
+
+describe("where the cloud driver scans", () => {
+  test("by default File Provider's folders: Google Drive's cache on this disk is not its, the legacy Dropbox folder stays sealed with nothing planned there", async () => {
+    const surveyed = await surveyOf(scanning({}));
+    assert.notEqual(surveyed.map.claims.get(driveCache)?.owner.driver, "cloud");
+    assert.equal(surveyed.map.claims.get(legacy)?.boundary, "Sealed");
+    assert.ok(!surveyed.proposals.some((one) => one.targets.includes(legacy)));
+    assert.ok(surveyed.proposals.some((one) => one.targets.includes(oneDrive)));
+  });
+
+  test("with this disk chosen, Google Drive's cache is its and the legacy folder gets its notice", async () => {
+    const surveyed = await surveyOf(scanning({ media: ["FileProvider", "Local"] }));
+    assert.equal(surveyed.map.claims.get(driveCache)?.owner.driver, "cloud");
+    assert.ok(surveyed.proposals.some((one) => one.targets.includes(legacy)));
+  });
+
+  test("with only this disk chosen, nothing in File Provider's folders is planned", async () => {
+    const surveyed = await surveyOf(scanning({ media: ["Local"] }));
+    assert.ok(!plansIn(surveyed, oneDrive));
+    assert.match(
+      surveyed.refused.find((one) => one.proposal.targets.includes(oneDrive))?.reason ?? "",
+      /is on a cloud folder \(File Provider\).*, where Cloud folders is not set to scan/,
     );
   });
 });

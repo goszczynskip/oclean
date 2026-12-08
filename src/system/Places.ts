@@ -4,8 +4,11 @@
 // guard probes and the app inventory. Owner report 2026-12-08: one folder of OrbStack's NFS share
 // (~/OrbStack) timed out and the whole measurement failed with "ETIMEDOUT: connection timed out,
 // readdir", naming no path. Since:
-// - Law M3: a folder whose medium no active driver works on is never read (decided from the table,
-//   without a call into the mount) and is noted once with why;
+// - Law M3: a folder no active driver scans (by its medium or a mount it named: domain/scan.ts) is
+//   never read (decided from the table, without a call into the mount) and is noted once with why
+//   and what to add to config.json for it to be;
+// - Law M5: a walk run for a driver (`Walking`: the engine says whose call it is) goes into a
+//   folder only where that driver scans; one run for nobody in particular, where any does;
 // - Law F1: no call fails, and none hangs: each has its medium's time limit (CALL_LIMIT_MS); a
 //   folder that cannot be read is noted with its path and error code and the walk goes on; after a
 //   time-out nothing more on that mount is asked;
@@ -22,11 +25,10 @@ import {
   type MountEntry,
   mountsInside,
   type MountTable,
-  notWalkedReason,
   placeLine,
-  refusedRootReason,
   type SkippedPlace,
 } from "../domain/medium.ts";
+import { covers, notScannedReason, rootRefusal, type Scan } from "../domain/scan.ts";
 import { isAtOrUnder, tilde } from "../domain/paths.ts";
 import { AbsolutePath } from "../domain/primitives.ts";
 import { record } from "./telemetry/diagnostics.ts";
@@ -54,24 +56,26 @@ export const failed = (value: unknown): value is Failed =>
 
 export interface PlacesApi {
   readonly home: AbsolutePath;
-  // The media some active driver works on: the only ones walked.
-  readonly walked: ReadonlySet<Medium>;
+  // What each active driver scans: the only places walked.
+  readonly scans: ReadonlyArray<Scan>;
+  // What the driver scans this run; null for one not active.
+  readonly scanOf: (driver: string) => Scan | null;
+  // The same places, with `enters` saying where this driver's walks go (null: anyone's).
+  readonly as: (driver: string | null) => PlacesApi;
   // The path's medium by the table this run read.
   readonly mediumOf: (path: string) => MediumAt;
   // By the mount table as it is now (a step acting, which must find what it was planned on).
   readonly mediumNow: (path: string) => Effect.Effect<MediumAt>;
-  // Whether a walk may go into `path`: some active driver works on its medium. A place refused is
-  // noted once. (One that stopped answering is entered, and every call there fails at once.)
+  // Whether a walk may go into `path`: some active driver scans it (the driver of `as`, when given).
+  // A place no driver scans is noted once. (One that stopped answering is entered, and every call
+  // there fails at once.)
   readonly enters: (path: string) => boolean;
   // The mount points strictly inside `root` (on another mount than root's) a walk staying on
   // root's file system must go around.
   readonly mountsInside: (root: string) => ReadonlyArray<MountEntry>;
-  // A root the owner named (config.json) on a medium its driver does not work on: why it is not
-  // scanned (noted once); null when it is.
-  readonly refuseRoot: (
-    path: string,
-    who: { readonly label: string; readonly media: ReadonlyArray<Medium>; readonly key: string },
-  ) => string | null;
+  // A root the owner named for a driver (config.json `key`) on a place the driver does not scan:
+  // why it is not scanned (noted once); null when it is.
+  readonly refuseRoot: (path: string, driver: string, key: string) => string | null;
   readonly tryList: (dir: string) => Promise<ReadonlyArray<DirEntry> | Failed>;
   readonly tryStat: (path: string) => Promise<FileStat | Failed>;
   // The same, with nothing for a failure (noted as above).
@@ -93,6 +97,9 @@ const codeOf = (cause: unknown) =>
 // Not there (any more): nothing to measure, nothing to note.
 const ABSENT = new Set(["ENOENT", "ENOTDIR"]);
 
+// The driver of the scan every driver without one of its own takes.
+const ANYONE = "*";
+
 const UNREAD_TABLE = "was not scanned: the mount table could not be read";
 
 export const EMPTY_TABLE: MountTable = {
@@ -105,7 +112,8 @@ export const EMPTY_TABLE: MountTable = {
 
 export interface PlacesOptions {
   readonly home: AbsolutePath;
-  readonly walked: ReadonlySet<Medium>;
+  // What each active driver scans (domain/driverMedia.ts scansOf).
+  readonly scans: ReadonlyArray<Scan>;
   // How long a call may take on each medium; CALL_LIMIT_MS's by default.
   readonly limits?: Readonly<Record<Medium, number>>;
 }
@@ -168,24 +176,49 @@ const failure = (
   return { failed: code };
 };
 
+// A driver's own scan, else the one of `*` (every driver's without its own: tests, previews).
+const scanFinder =
+  (scans: ReadonlyArray<Scan>) =>
+  (driver: string): Scan | null => {
+    const own = scans.find((scan) => scan.driver === driver);
+    if (own !== undefined) return own;
+    const anyone = scans.find((scan) => scan.driver === ANYONE);
+    return anyone === undefined ? null : { ...anyone, driver, label: driver };
+  };
+
 // The places of a run over `port`, from the table it read.
 export const placesOver = (
   port: FolderPort,
   table: MountTable,
   options: PlacesOptions,
 ): PlacesApi => {
-  const { home, walked } = options;
+  const { home, scans } = options;
   const limits = options.limits ?? CALL_LIMIT_MS;
   const book = notebook(home);
   const dead = new Set<string>();
   const homeMount = mediumOf(table, home).mount;
+  const where = (path: string) => mediumOf(table, path);
+  const scanOf = scanFinder(scans);
 
   const enters = (path: string) => {
-    const at = mediumOf(table, path);
-    if (walked.has(at.medium)) return true;
+    if (scans.some((scan) => covers(scan, where, path))) return true;
+    const at = where(path);
     if (at.place === null) book.note("/", UNREAD_TABLE);
-    else book.note(at.place, notWalkedReason(at));
+    else book.note(at.place, notScannedReason(at, scans, home));
     return false;
+  };
+
+  // Where the driver's walks go: what it scans (nothing, for a driver not active), nothing noted
+  // unless no driver scans it.
+  const entersFor = (driver: string | null) => {
+    if (driver === null) return enters;
+    const scan = scanOf(driver);
+    return (path: string) => {
+      if (scan !== null && covers(scan, where, path)) return true;
+      // Noted only when no driver scans it either.
+      enters(path);
+      return false;
+    };
   };
 
   const call = async <A>(path: string, run: () => Promise<A>): Promise<A | Failed> => {
@@ -204,10 +237,11 @@ export const placesOver = (
   const tryList = (dir: string) => call(dir, () => port.list(dir));
   const tryStat = (path: string) => call(path, () => port.stat(path));
 
-  return {
+  const shared: Omit<PlacesApi, "as" | "enters"> = {
     home,
-    walked,
-    mediumOf: (path) => mediumOf(table, path),
+    scans,
+    scanOf,
+    mediumOf: where,
     mediumNow: (path) =>
       Effect.promise(() =>
         port.table().then(
@@ -215,12 +249,15 @@ export const placesOver = (
           () => mediumOf(EMPTY_TABLE, path),
         ),
       ),
-    enters,
     mountsInside: (root) => mountsInside(table, root),
-    refuseRoot: (path, who) => {
-      const at = mediumOf(table, path);
-      if (who.media.includes(at.medium)) return null;
-      const reason = refusedRootReason(at, who);
+    refuseRoot: (path, driver, key) => {
+      const scan = scanOf(driver);
+      const why =
+        scan === null
+          ? `is not scanned: ${driver} is not active`
+          : rootRefusal(scan, where, path, home);
+      if (why === null) return null;
+      const reason = `(${key}) ${why}`;
       book.note(path, reason);
       return `${tilde(path, home)} ${reason}`;
     },
@@ -233,6 +270,8 @@ export const placesOver = (
     skipped: book.skipped,
     unread: book.unread,
   };
+  const as = (driver: string | null): PlacesApi => ({ ...shared, as, enters: entersFor(driver) });
+  return as(null);
 };
 
 // One local disk holding everything, File Provider keeping iCloud Drive's folder, CloudStorage's
@@ -248,8 +287,35 @@ export const localTable = (home: string, kept: ReadonlyArray<AbsolutePath> = [])
   fileProviderParents: [AbsolutePath.make(join(home, "Library/CloudStorage"))],
 });
 
-export const localPlaces = (home: AbsolutePath, table: MountTable = localTable(home)) =>
-  placesOver(nodePort(home), table, { home, walked: new Set(MEDIA) });
+// What every driver scans when nobody says: every medium, for tests and previews.
+export const everywhere: Scan = {
+  driver: ANYONE,
+  label: "every driver",
+  key: null,
+  supports: MEDIA,
+  media: MEDIA,
+  mounts: [],
+};
+
+export const localPlaces = (
+  home: AbsolutePath,
+  table: MountTable = localTable(home),
+  scans: ReadonlyArray<Scan> = [everywhere],
+) => placesOver(nodePort(home), table, { home, scans });
+
+// Whose call this is (engine/engine.ts, run/step.ts): its walks go only where that driver scans.
+export const Walking = Context.Reference<string | null>("mac-cleanup/Walking", {
+  defaultValue: () => null,
+});
+
+// The effect run as the driver's call.
+export const walkingAs =
+  (driver: string) =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    Effect.provideService(effect, Walking, driver);
+
+// The places as the current call's driver walks them.
+export const walkingPlaces = (places: PlacesApi) => Walking.useSync((driver) => places.as(driver));
 
 export class Places extends Context.Service<Places, PlacesApi>()("mac-cleanup/Places") {
   // This run's places: the mount table is read once, here.

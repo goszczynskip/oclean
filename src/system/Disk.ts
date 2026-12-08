@@ -11,7 +11,7 @@ import { fingerprint } from "./fingerprint.ts";
 import { intoOf, isAtOrBelow, moveToFolder } from "./folderTrash.ts";
 import type { TrashedPath } from "../domain/outcome.ts";
 import type { PlaceApi } from "./Place.ts";
-import { Places, type PlacesApi } from "./Places.ts";
+import { Places, type PlacesApi, walkingPlaces } from "./Places.ts";
 import { sizeTree, type TreeSize } from "./sizeTree.ts";
 
 // A file as the disk holds it: the blocks it takes, not its length.
@@ -123,12 +123,15 @@ const files = (places: PlacesApi) => (dir: AbsolutePath) =>
 // What `du` reports; zero when it cannot tell.
 const size = (path: AbsolutePath) => sizeTree(path, []).pipe(Effect.map((tree) => tree.gross));
 
+// The search for repositories and a folder's subfolders go only where the calling driver scans
+// (law M5; the repositories' driver's, when it is the one calling).
 const liveDisk = (places: PlacesApi): DiskApi => ({
-  findRepos: findRepos(places),
+  findRepos: (roots, skip) =>
+    Effect.flatMap(walkingPlaces(places), (mine) => findRepos(mine)(roots, skip)),
   subdirectories: (path) =>
-    Effect.promise(() => subdirectories(places, path, new Set())).pipe(
-      Effect.map((dirs) => dirs.map((dir) => AbsolutePath.make(dir)).toSorted()),
-    ),
+    Effect.flatMap(walkingPlaces(places), (mine) =>
+      Effect.promise(() => subdirectories(mine, path, new Set())),
+    ).pipe(Effect.map((dirs) => dirs.map((dir) => AbsolutePath.make(dir)).toSorted())),
   files: files(places),
   size,
   sizeTree,

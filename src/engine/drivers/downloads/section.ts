@@ -1,6 +1,6 @@
 // config.json `downloads`. Loaded without the driver (drivers/manifest.ts); no Node.
 import { Schema } from "effect";
-import { about, Days, defineSection } from "../../../domain/configSection.ts";
+import { about, Days, defineSection, scanFields } from "../../../domain/configSection.ts";
 
 export const DEFAULT_DOWNLOADS_INSTALLER_DAYS = 7;
 export const DEFAULT_DOWNLOADS_IDLE_DAYS = 30;
@@ -13,6 +13,7 @@ export interface DownloadsConfig {
 
 export const downloadsSection = defineSection({
   schema: Schema.Struct({
+    ...scanFields,
     installer_days: Schema.optionalKey(
       Days.annotate(
         about(

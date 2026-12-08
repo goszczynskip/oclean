@@ -52,10 +52,10 @@ export type Category = Exclude<
 export interface DriverEntry {
   readonly label: string;
   readonly category: Category;
-  // Where the bytes it works on live (domain/medium.ts): it plans and acts only there, and no walk
-  // goes into a medium no active driver names. None names Network, VmShare, Virtual, System or
-  // Unknown: a file server's, a VM's, made-up and the system's files are never scanned.
-  readonly media: ReadonlyArray<Medium>;
+  // Where the bytes it works on may live (domain/medium.ts), and where it scans unless config.json
+  // chooses otherwise: it plans and acts only where it scans, and no walk goes into a place no
+  // active driver scans.
+  readonly media: DriverMedia;
   // The category its stored steps show in, where it is not `category`.
   readonly stepCategory?: StepCategory;
   // A measurement shows its category only when it found something there;
@@ -86,11 +86,26 @@ export interface DriverEntry {
   readonly ownersData?: ReadonlyArray<string>;
 }
 
+export interface DriverMedia {
+  // What its code can safely work on: what it reads there and every effect it proposes (an effect
+  // is refused where it cannot act, EFFECT_MEDIA). Nobody supports Virtual, System or Unknown.
+  readonly supports: ReadonlyArray<Medium>;
+  // What it scans when config.json says nothing: within `supports`.
+  readonly defaults: ReadonlyArray<Medium>;
+  // The section whose `media` replaces `defaults` and whose `mounts` names places it may enter
+  // besides (within `supports`, domain/driverMedia.ts); without one its choice is fixed.
+  readonly chosenIn?: SectionKey;
+}
+
+// This Mac's disk only: what a driver whose places are fixed ones of the home folder, the system's
+// library or a tool's own folder works on.
+const LOCAL: DriverMedia = { supports: ["Local"], defaults: ["Local"] };
+
 // In the order the config lists the drivers' switches.
 const manifest = {
   docker: {
     label: "Containers",
-    media: ["Local"],
+    media: { ...LOCAL, chosenIn: "docker" },
     category: "Docker",
     ownSwitch: true,
     categorySwitch: "docker",
@@ -99,7 +114,7 @@ const manifest = {
   },
   xcode: {
     label: "Xcode",
-    media: ["Local"],
+    media: { ...LOCAL, chosenIn: "xcode" },
     category: "DevTools",
     ownSwitch: true,
     categorySwitch: "devtools",
@@ -109,7 +124,7 @@ const manifest = {
   },
   homebrew: {
     label: "Homebrew",
-    media: ["Local"],
+    media: LOCAL,
     category: "Homebrew",
     ownSwitch: true,
     categorySwitch: "caches",
@@ -117,7 +132,7 @@ const manifest = {
   },
   appleData: {
     label: "macOS data",
-    media: ["Local"],
+    media: LOCAL,
     category: "AppleData",
     ownSwitch: true,
     categorySwitch: "caches",
@@ -125,7 +140,14 @@ const manifest = {
   },
   repos: {
     label: "Repositories",
-    media: ["Local"],
+    media: {
+      // git and the search for repositories read a network or VM share as they read this disk
+      // (each call there bounded: system/Places.ts, git's own time limit); there they only report,
+      // since nothing that removes or runs a tool acts on a share (EFFECT_MEDIA).
+      supports: ["Local", "Removable", "Network", "VmShare"],
+      defaults: ["Local"],
+      chosenIn: "repos",
+    },
     category: "Repos",
     ownSwitch: true,
     categorySwitch: null,
@@ -136,7 +158,7 @@ const manifest = {
   },
   archives: {
     label: "Repository archives",
-    media: ["Local"],
+    media: LOCAL,
     category: "Repos",
     stepCategory: "Archives",
     ownSwitch: true,
@@ -148,7 +170,7 @@ const manifest = {
   },
   packageManagers: {
     label: "Package managers",
-    media: ["Local"],
+    media: LOCAL,
     category: "Packages",
     ownSwitch: true,
     categorySwitch: "packages",
@@ -156,7 +178,7 @@ const manifest = {
   },
   runtimes: {
     label: "Runtimes",
-    media: ["Local"],
+    media: LOCAL,
     category: "Runtimes",
     ownSwitch: true,
     categorySwitch: "runtimes",
@@ -164,7 +186,7 @@ const manifest = {
   },
   models: {
     label: "AI models",
-    media: ["Local"],
+    media: LOCAL,
     category: "Models",
     ownSwitch: true,
     categorySwitch: "models",
@@ -172,7 +194,7 @@ const manifest = {
   },
   devToolData: {
     label: "Developer tools' data",
-    media: ["Local"],
+    media: LOCAL,
     category: "DevToolData",
     ownSwitch: true,
     categorySwitch: "caches",
@@ -180,7 +202,7 @@ const manifest = {
   },
   appFootprint: {
     label: "Apps",
-    media: ["Local"],
+    media: { ...LOCAL, chosenIn: "apps" },
     category: "Apps",
     ownSwitch: true,
     // An app's caches and leftovers are caches; uninstalling an unused app is
@@ -195,7 +217,14 @@ const manifest = {
   },
   cloud: {
     label: "Cloud folders",
-    media: ["FileProvider", "Local"],
+    media: {
+      // File Provider's folders (iCloud Drive, ~/Library/CloudStorage) and, on this disk, what
+      // tells where they are (~/Library/CloudStorage, ~/.dropbox/info.json), the legacy Dropbox
+      // folder and Google Drive's cache. Its Sealed folders stand wherever it scans.
+      supports: ["FileProvider", "Local"],
+      defaults: ["FileProvider"],
+      chosenIn: "cloud",
+    },
     category: "Cloud",
     ownSwitch: true,
     categorySwitch: null,
@@ -205,7 +234,7 @@ const manifest = {
   },
   downloads: {
     label: "Downloads",
-    media: ["Local"],
+    media: { ...LOCAL, chosenIn: "downloads" },
     category: "Downloads",
     shownWhenFound: true,
     ownSwitch: true,
@@ -218,7 +247,7 @@ const manifest = {
   // What nobody claimed: last, so it holds only what is left.
   residual: {
     label: "Unclaimed",
-    media: ["Local"],
+    media: LOCAL,
     category: "Unknown",
     ownSwitch: false,
     categorySwitch: null,
@@ -265,12 +294,13 @@ export const alwaysShownCategories: ReadonlyArray<Category> = ids
   .filter((id) => !has("shownWhenFound")(id))
   .map((id) => manifest[id].category);
 
-// The media a driver works on; none for a driver the manifest does not know.
-export const mediaOf = (driver: string): ReadonlyArray<Medium> => driverEntry(driver)?.media ?? [];
+// What a driver supports and scans by default; nothing for a driver the manifest does not know.
+export const mediaOf = (driver: string): DriverMedia =>
+  driverEntry(driver)?.media ?? { supports: [], defaults: [] };
 
-// The media these drivers work on: the only ones a walk goes into.
-export const walkedMedia = (drivers: ReadonlyArray<string>): ReadonlySet<Medium> =>
-  new Set(drivers.flatMap((driver) => mediaOf(driver)));
+// The driver whose `media` and `mounts` the section holds; null for none.
+export const choosingIn = (key: SectionKey): ManifestId | null =>
+  ids.find((id) => mediaOf(id).chosenIn === key) ?? null;
 
 // A driver the manifest does not know takes the generic rule.
 export const stopRulesOf = (driver: string): StopRules => driverEntry(driver)?.stops ?? allStops;

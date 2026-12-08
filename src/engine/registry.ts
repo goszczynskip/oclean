@@ -16,7 +16,8 @@ import { reposDriver } from "./drivers/repos/driver.ts";
 import { residualDriver } from "./drivers/residual/driver.ts";
 import { runtimesDriver } from "./drivers/runtimes/driver.ts";
 import { xcodeDriver } from "./drivers/xcode/driver.ts";
-import { claimOrder, type ManifestId, walkedMedia } from "./drivers/manifest.ts";
+import { claimOrder, type ManifestId } from "./drivers/manifest.ts";
+import type { Scan } from "../domain/scan.ts";
 import type { Platform } from "./ids.ts";
 
 export interface DriversApi {
@@ -48,10 +49,11 @@ const byId: { readonly [Id in ManifestId]: Driver } = {
 
 const everyDriver: ReadonlyArray<Driver> = claimOrder.map((id) => byId[id]);
 
-// The media the drivers of this platform work on: the only ones a walk goes into (system/Places.ts).
-export const platformMedia = (platform: Platform) =>
-  walkedMedia(
-    everyDriver.filter((driver) => driver.platforms.includes(platform)).map((one) => one.id),
+// What the drivers of this platform scan, of what every driver does (domain/driverMedia.ts): the
+// only places a walk goes into (system/Places.ts).
+export const platformScans = (platform: Platform, scans: ReadonlyArray<Scan>) =>
+  scans.filter((scan) =>
+    everyDriver.some((driver) => driver.id === scan.driver && driver.platforms.includes(platform)),
   );
 
 export class Drivers extends Context.Service<Drivers, DriversApi>()("mac-cleanup/engine/Drivers") {

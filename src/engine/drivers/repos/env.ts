@@ -1,7 +1,6 @@
 // One service with a narrow interface, provided with the engine (src/cli/layers.ts) as part of
 // every driver's environment.
 import { Places, type PlacesApi } from "../../../system/Places.ts";
-import { mediaOf } from "../manifest.ts";
 import { Context, Effect, Layer } from "effect";
 import type { Sources } from "../../../domain/configFile.ts";
 import type { CommandFailed } from "../../../errors.ts";
@@ -54,17 +53,10 @@ const stored = <A, E extends { readonly message: string }>(effect: Effect.Effect
     Effect.mapError((error) => new DriverError({ driver: STORE, message: error.message })),
   );
 
-// The roots the owner named that are on a medium the repositories' driver works on; another one is
-// refused, saying so (system/Places.ts), never scanned.
+// The roots the owner named that are in a place the repositories' driver scans (repos.media,
+// repos.mounts); another one is refused, saying so (system/Places.ts), never scanned.
 const scannedRoots = (places: PlacesApi, roots: ReadonlyArray<AbsolutePath>) =>
-  roots.filter(
-    (root) =>
-      places.refuseRoot(root, {
-        label: "Repositories",
-        media: mediaOf("repos"),
-        key: "repos.roots",
-      }) === null,
-  );
+  roots.filter((root) => places.refuseRoot(root, "repos", "repos.roots") === null);
 
 const make = Effect.gen(function* () {
   const settings = yield* Settings;

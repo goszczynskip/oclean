@@ -17,8 +17,10 @@ import {
   localTable,
   Places,
   type PlacesApi,
+  walkingPlaces,
 } from "../system/Places.ts";
 import type { MountTable } from "../domain/medium.ts";
+import type { Scan } from "../domain/scan.ts";
 import { parseDu } from "../system/sizeTree.ts";
 import { intoOf, type TrashOutcome, trashEach } from "./trash.ts";
 import type { Platform } from "./ids.ts";
@@ -156,6 +158,8 @@ export interface FixedHost {
   readonly allocated?: Map<string, number>;
   // Its mount table (system/Places.ts); one local disk holding everything without it.
   readonly table?: MountTable;
+  // What each driver scans (domain/driverMedia.ts); every driver everywhere without it.
+  readonly scans?: ReadonlyArray<Scan>;
 }
 
 const failed = (argv: Argv) =>
@@ -289,11 +293,13 @@ const liveHost = (home: AbsolutePath, folder: FolderTrash | null, places: Places
       places.list(dir).then((entries) => (entries ?? []).map((entry) => entry.name)),
     ),
   exists: existsAt(places),
-  newestChange: (path) => newestChange(places, path, NEWEST_BUDGET),
+  // Looking down goes only where the calling driver scans (law M5).
+  newestChange: (path) =>
+    Effect.flatMap(walkingPlaces(places), (mine) => newestChange(mine, path, NEWEST_BUDGET)),
   changedSince: (path, since) =>
-    newestChangeOrMove(places, path, NEWEST_BUDGET).pipe(
-      Effect.map((newest) => (newest === null ? null : newest > since)),
-    ),
+    Effect.flatMap(walkingPlaces(places), (mine) =>
+      newestChangeOrMove(mine, path, NEWEST_BUDGET),
+    ).pipe(Effect.map((newest) => (newest === null ? null : newest > since))),
   device: (path) =>
     Effect.promise(() => places.stat(path).then((stats) => (stats === null ? null : stats.dev))),
   readText: readTextOf(places),
@@ -339,7 +345,11 @@ export class Host extends Context.Service<Host, HostApi>()("mac-cleanup/engine/H
       Context.make(Host, fixedHost(given)).pipe(
         Context.add(
           Places,
-          localPlaces(given.home, given.table ?? localTable(given.home, icloudKept(given))),
+          localPlaces(
+            given.home,
+            given.table ?? localTable(given.home, icloudKept(given)),
+            given.scans,
+          ),
         ),
       ),
     );
