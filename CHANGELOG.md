@@ -12,10 +12,10 @@ sections are written by [changesets](https://github.com/changesets/changesets) f
 
 ## 0.1.0-alpha.0
 
-The first public alpha: one npm package, `oclean`, holding the CLI and the plugin.
+The first public alpha: one npm package, `@goszczu/oclean`, holding the CLI and the plugin.
 
-- **Package.** `"plugins": ["oclean"]` in OpenCode's global config installs the plugin and its CLI; `npx oclean` or
-  `npm install -g oclean` gives the `oclean` command. The package ships JavaScript bundles (`dist/`), the database
+- **Package.** `"plugins": ["@goszczu/oclean"]` in OpenCode's global config installs the plugin and its CLI; `npx @goszczu/oclean` or
+  `npm install -g @goszczu/oclean` gives the `oclean` command. The package ships JavaScript bundles (`dist/`), the database
   migrations and the agent skill; it needs Node 24 or later. The config of an installed package lives in
   `~/.config/oclean/config.json`; a checkout keeps reading its own `config.json`.
 - **Versioning.** The CLI and the plugin report one version; a plugin pointed at a CLI of another oclean version

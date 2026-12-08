@@ -1,7 +1,6 @@
 # Releasing
 
-One version for the CLI and the plugin: `package.json`'s, the one npm package `@goszczu/oclean` (npm refused the
-unscoped `oclean` as too close to another package; the command is still `oclean`). The plugin's workspace package,
+One version for the CLI and the plugin: `package.json`'s, the one npm package `@goszczu/oclean`, whose command is `oclean`. The plugin's workspace package,
 `plugin/`, is private and has no version; the plugin reports the package's. SemVer `0.x`; while
 `.changeset/pre.json` says pre mode `alpha`, versions are `0.1.0-alpha.N`. Every alpha is published to npm's
 `latest` tag, so `"plugins": ["@goszczu/oclean"]` and `npx @goszczu/oclean` get it.
