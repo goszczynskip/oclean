@@ -1,0 +1,95 @@
+{
+  "info": {
+    "commandType": "devicectl.list.devices",
+    "jsonVersion": 5,
+    "outcome": "success"
+  },
+  "result": {
+    "devices": [
+      {
+        "identifier": "00000000-0000-0000-0000-000000000000",
+        "deviceProperties": {
+          "name": "Test Device 0",
+          "osBuildUpdate": "24B156",
+          "osVersionNumber": "27.2.1"
+        },
+        "hardwareProperties": {
+          "productType": "iPhone14,2",
+          "platform": "iOS"
+        },
+        "connectionProperties": {
+          "pairingState": "paired"
+        }
+      },
+      {
+        "identifier": "00000001-0000-0000-0000-000000000000",
+        "deviceProperties": {
+          "name": "Test Device 1",
+          "osBuildUpdate": "23C54",
+          "osVersionNumber": "26.2"
+        },
+        "hardwareProperties": {
+          "productType": "iPhone18,3",
+          "platform": "iOS"
+        },
+        "connectionProperties": {
+          "pairingState": "paired"
+        }
+      },
+      {
+        "identifier": "00000002-0000-0000-0000-000000000000",
+        "deviceProperties": {
+          "name": "Test Device 2",
+          "osBuildUpdate": "24B8117",
+          "osVersionNumber": "27.2"
+        },
+        "hardwareProperties": {
+          "productType": "iPhone18,3",
+          "platform": "iOS"
+        },
+        "connectionProperties": {
+          "pairingState": "paired"
+        }
+      },
+      {
+        "identifier": "00000003-0000-0000-0000-000000000000",
+        "deviceProperties": {
+          "name": "Test Device 3",
+          "osBuildUpdate": "23C54",
+          "osVersionNumber": "26.2"
+        },
+        "hardwareProperties": {
+          "productType": "iPhone18,1",
+          "platform": "iOS"
+        },
+        "connectionProperties": {
+          "pairingState": "paired"
+        }
+      },
+      {
+        "identifier": "00000004-0000-0000-0000-000000000000",
+        "deviceProperties": {
+          "name": "Test Device 4",
+          "osBuildUpdate": "24B8117",
+          "osVersionNumber": "27.2"
+        },
+        "hardwareProperties": {
+          "productType": "iPhone19,2",
+          "platform": "iOS"
+        },
+        "connectionProperties": {
+          "pairingState": "paired"
+        }
+      },
+      {
+        "identifier": "99999999-0000-0000-0000-000000000000",
+        "deviceProperties": {
+          "name": "Unknown build"
+        },
+        "hardwareProperties": {
+          "platform": "iOS"
+        }
+      }
+    ]
+  }
+}

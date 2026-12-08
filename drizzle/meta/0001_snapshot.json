@@ -1,0 +1,1885 @@
+{
+  "id": "afe436e3-96dc-4426-af80-8a1879bbbd3d",
+  "prevId": "4eb23c70-b92b-4e89-9475-50c56947278b",
+  "version": "6",
+  "dialect": "sqlite",
+  "tables": {
+    "app_measure": {
+      "name": "app_measure",
+      "columns": {
+        "path": {
+          "name": "path",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "bundle_id": {
+          "name": "bundle_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "modified": {
+          "name": "modified",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "icon": {
+          "name": "icon",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "app_measure_bytes": {
+          "name": "app_measure_bytes",
+          "value": "\"app_measure\".\"bytes\" >= 0"
+        }
+      }
+    },
+    "archive": {
+      "name": "archive",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "file": {
+          "name": "file",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "repo": {
+          "name": "repo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "origin": {
+          "name": "origin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "step_no": {
+          "name": "step_no",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "archive_file_unique": {
+          "name": "archive_file_unique",
+          "columns": [
+            "file"
+          ],
+          "isUnique": true
+        },
+        "archive_present_repo": {
+          "name": "archive_present_repo",
+          "columns": [
+            "repo"
+          ],
+          "where": "\"archive\".\"deleted_at\" IS NULL",
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "archive_run_id_step_no_step_run_id_no_fk": {
+          "name": "archive_run_id_step_no_step_run_id_no_fk",
+          "tableFrom": "archive",
+          "columnsFrom": [
+            "run_id",
+            "step_no"
+          ],
+          "tableTo": "step",
+          "columnsTo": [
+            "run_id",
+            "no"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "archive_origin": {
+          "name": "archive_origin",
+          "value": "(origin = 'Step' AND run_id IS NOT NULL AND step_no IS NOT NULL) OR (origin = 'Import' AND run_id IS NULL AND step_no IS NULL)"
+        }
+      }
+    },
+    "config_revision": {
+      "name": "config_revision",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "hold": {
+      "name": "hold",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "target": {
+          "name": "target",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "path": {
+          "name": "path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "origin": {
+          "name": "origin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "until": {
+          "name": "until",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "released_at": {
+          "name": "released_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "hold_unreleased_target": {
+          "name": "hold_unreleased_target",
+          "columns": [
+            "kind",
+            "target"
+          ],
+          "where": "\"hold\".\"released_at\" IS NULL",
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "hold_kind": {
+          "name": "hold_kind",
+          "value": "kind IN ('Repo', 'App', 'Branch', 'Action')"
+        },
+        "hold_origin": {
+          "name": "hold_origin",
+          "value": "origin IN ('Cli', 'Decision', 'Gui')"
+        },
+        "hold_until": {
+          "name": "hold_until",
+          "value": "\"hold\".\"until\" IS NULL OR \"hold\".\"until\" > \"hold\".\"created_at\""
+        }
+      }
+    },
+    "machine": {
+      "name": "machine",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "first_seen_at": {
+          "name": "first_seen_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "measure_entry": {
+      "name": "measure_entry",
+      "columns": {
+        "snapshot_id": {
+          "name": "snapshot_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "project": {
+          "name": "project",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reclaimable_bytes": {
+          "name": "reclaimable_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "potential_bytes": {
+          "name": "potential_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "measure_entry_snapshot": {
+          "name": "measure_entry_snapshot",
+          "columns": [
+            "snapshot_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "measure_entry_snapshot_id_measure_snapshot_id_fk": {
+          "name": "measure_entry_snapshot_id_measure_snapshot_id_fk",
+          "tableFrom": "measure_entry",
+          "columnsFrom": [
+            "snapshot_id"
+          ],
+          "tableTo": "measure_snapshot",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "measure_entry_category": {
+          "name": "measure_entry_category",
+          "value": "category IN ('Repos', 'Worktrees', 'Apps', 'Caches', 'Docker', 'Simulators', 'Artifacts', 'DevTools', 'Packages', 'Runtimes', 'Models', 'Archives', 'System', 'Cloud', 'AppleData', 'Unknown', 'Homebrew', 'DevToolData', 'Downloads')"
+        },
+        "measure_entry_status": {
+          "name": "measure_entry_status",
+          "value": "status IN ('Complete', 'Partial', 'Unavailable')"
+        },
+        "measure_entry_bytes": {
+          "name": "measure_entry_bytes",
+          "value": "\"measure_entry\".\"bytes\" >= 0 AND \"measure_entry\".\"reclaimable_bytes\" >= 0 AND \"measure_entry\".\"reclaimable_bytes\" <= \"measure_entry\".\"bytes\""
+        },
+        "measure_entry_potential": {
+          "name": "measure_entry_potential",
+          "value": "\"measure_entry\".\"potential_bytes\" >= 0 AND \"measure_entry\".\"reclaimable_bytes\" + \"measure_entry\".\"potential_bytes\" <= \"measure_entry\".\"bytes\""
+        }
+      }
+    },
+    "measure_item": {
+      "name": "measure_item",
+      "columns": {
+        "snapshot_id": {
+          "name": "snapshot_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "path": {
+          "name": "path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reclaimable_bytes": {
+          "name": "reclaimable_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "potential_bytes": {
+          "name": "potential_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "project": {
+          "name": "project",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "detail": {
+          "name": "detail",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_used": {
+          "name": "last_used",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "measure_item_snapshot_id_measure_snapshot_id_fk": {
+          "name": "measure_item_snapshot_id_measure_snapshot_id_fk",
+          "tableFrom": "measure_item",
+          "columnsFrom": [
+            "snapshot_id"
+          ],
+          "tableTo": "measure_snapshot",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "measure_item_snapshot_id_category_key_pk": {
+          "columns": [
+            "snapshot_id",
+            "category",
+            "key"
+          ],
+          "name": "measure_item_snapshot_id_category_key_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "measure_item_category": {
+          "name": "measure_item_category",
+          "value": "category IN ('Repos', 'Worktrees', 'Apps', 'Caches', 'Docker', 'Simulators', 'Artifacts', 'DevTools', 'Packages', 'Runtimes', 'Models', 'Archives', 'System', 'Cloud', 'AppleData', 'Unknown', 'Homebrew', 'DevToolData', 'Downloads')"
+        },
+        "measure_item_bytes": {
+          "name": "measure_item_bytes",
+          "value": "\"measure_item\".\"bytes\" >= 0 AND \"measure_item\".\"reclaimable_bytes\" >= 0 AND \"measure_item\".\"potential_bytes\" >= 0 AND \"measure_item\".\"reclaimable_bytes\" + \"measure_item\".\"potential_bytes\" <= \"measure_item\".\"bytes\""
+        }
+      }
+    },
+    "measure_phase": {
+      "name": "measure_phase",
+      "columns": {
+        "snapshot_id": {
+          "name": "snapshot_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "phase": {
+          "name": "phase",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "duration_ms": {
+          "name": "duration_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "measure_phase_snapshot_id_measure_snapshot_id_fk": {
+          "name": "measure_phase_snapshot_id_measure_snapshot_id_fk",
+          "tableFrom": "measure_phase",
+          "columnsFrom": [
+            "snapshot_id"
+          ],
+          "tableTo": "measure_snapshot",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "measure_phase_snapshot_id_phase_pk": {
+          "columns": [
+            "snapshot_id",
+            "phase"
+          ],
+          "name": "measure_phase_snapshot_id_phase_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "measure_phase_phase": {
+          "name": "measure_phase_phase",
+          "value": "phase IN ('volume', 'survey')"
+        },
+        "measure_phase_status": {
+          "name": "measure_phase_status",
+          "value": "status IN ('Done', 'Failed', 'Skipped')"
+        },
+        "measure_phase_duration": {
+          "name": "measure_phase_duration",
+          "value": "\"measure_phase\".\"duration_ms\" >= 0"
+        }
+      }
+    },
+    "measure_project": {
+      "name": "measure_project",
+      "columns": {
+        "snapshot_id": {
+          "name": "snapshot_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "path": {
+          "name": "path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "worktrees": {
+          "name": "worktrees",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "merged_prs": {
+          "name": "merged_prs",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "last_activity": {
+          "name": "last_activity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "measure_project_snapshot_id_measure_snapshot_id_fk": {
+          "name": "measure_project_snapshot_id_measure_snapshot_id_fk",
+          "tableFrom": "measure_project",
+          "columnsFrom": [
+            "snapshot_id"
+          ],
+          "tableTo": "measure_snapshot",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "measure_project_snapshot_id_path_pk": {
+          "columns": [
+            "snapshot_id",
+            "path"
+          ],
+          "name": "measure_project_snapshot_id_path_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "measure_project_counts": {
+          "name": "measure_project_counts",
+          "value": "\"measure_project\".\"worktrees\" >= 0 AND \"measure_project\".\"merged_prs\" >= 0"
+        }
+      }
+    },
+    "measure_snapshot": {
+      "name": "measure_snapshot",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "taken_at": {
+          "name": "taken_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "volume_total": {
+          "name": "volume_total",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "volume_available": {
+          "name": "volume_available",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "volume_purgeable": {
+          "name": "volume_purgeable",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "machine_id": {
+          "name": "machine_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "config_revision_id": {
+          "name": "config_revision_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "measure_snapshot_machine_id_machine_id_fk": {
+          "name": "measure_snapshot_machine_id_machine_id_fk",
+          "tableFrom": "measure_snapshot",
+          "columnsFrom": [
+            "machine_id"
+          ],
+          "tableTo": "machine",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "measure_snapshot_config_revision_id_config_revision_id_fk": {
+          "name": "measure_snapshot_config_revision_id_config_revision_id_fk",
+          "tableFrom": "measure_snapshot",
+          "columnsFrom": [
+            "config_revision_id"
+          ],
+          "tableTo": "config_revision",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "run": {
+      "name": "run",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "scope_kind": {
+          "name": "scope_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'All'"
+        },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "session": {
+          "name": "session",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "config_revision_id": {
+          "name": "config_revision_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "machine_id": {
+          "name": "machine_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "snapshot_id": {
+          "name": "snapshot_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "paused": {
+          "name": "paused",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "run_config_revision_id_config_revision_id_fk": {
+          "name": "run_config_revision_id_config_revision_id_fk",
+          "tableFrom": "run",
+          "columnsFrom": [
+            "config_revision_id"
+          ],
+          "tableTo": "config_revision",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "run_machine_id_machine_id_fk": {
+          "name": "run_machine_id_machine_id_fk",
+          "tableFrom": "run",
+          "columnsFrom": [
+            "machine_id"
+          ],
+          "tableTo": "machine",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "run_snapshot_id_measure_snapshot_id_fk": {
+          "name": "run_snapshot_id_measure_snapshot_id_fk",
+          "tableFrom": "run",
+          "columnsFrom": [
+            "snapshot_id"
+          ],
+          "tableTo": "measure_snapshot",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "run_scope": {
+          "name": "run_scope",
+          "value": "(scope_kind = 'All' AND scope IS NULL) OR (scope_kind IN ('Project', 'Worktree') AND scope IS NOT NULL)"
+        },
+        "run_paused": {
+          "name": "run_paused",
+          "value": "paused IN (0, 1)"
+        }
+      }
+    },
+    "size_cache": {
+      "name": "size_cache",
+      "columns": {
+        "path": {
+          "name": "path",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fingerprint": {
+          "name": "fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "measured_at": {
+          "name": "measured_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "size_cache_bytes": {
+          "name": "size_cache_bytes",
+          "value": "\"size_cache\".\"bytes\" >= 0"
+        }
+      }
+    },
+    "step": {
+      "name": "step",
+      "columns": {
+        "run_id": {
+          "name": "run_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "no": {
+          "name": "no",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "spec": {
+          "name": "spec",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "approved_at": {
+          "name": "approved_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "discard_changes": {
+          "name": "discard_changes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "confirm_destructive": {
+          "name": "confirm_destructive",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "decision": {
+          "name": "decision",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "detail": {
+          "name": "detail",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "freed_bytes": {
+          "name": "freed_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "freed_by": {
+          "name": "freed_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "blocker": {
+          "name": "blocker",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "step_subject": {
+          "name": "step_subject",
+          "columns": [
+            "subject"
+          ],
+          "isUnique": false
+        },
+        "step_state": {
+          "name": "step_state",
+          "columns": [
+            "state"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "step_run_id_run_id_fk": {
+          "name": "step_run_id_run_id_fk",
+          "tableFrom": "step",
+          "columnsFrom": [
+            "run_id"
+          ],
+          "tableTo": "run",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "step_run_id_no_pk": {
+          "columns": [
+            "run_id",
+            "no"
+          ],
+          "name": "step_run_id_no_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "step_kind": {
+          "name": "step_kind",
+          "value": "kind IN ('DriverChore', 'DriverAction')"
+        },
+        "step_state_shape": {
+          "name": "step_state_shape",
+          "value": "(state = 'Pending' AND kind IN ('DriverChore') AND approved_at IS NULL AND started_at IS NULL AND finished_at IS NULL AND detail IS NULL AND freed_bytes IS NULL AND freed_by IS NULL AND blocker IS NULL) OR (state = 'Proposed' AND 1 AND approved_at IS NULL AND started_at IS NULL AND finished_at IS NULL AND detail IS NULL AND freed_bytes IS NULL AND freed_by IS NULL AND blocker IS NULL) OR (state = 'Approved' AND 1 AND approved_at IS NOT NULL AND started_at IS NULL AND finished_at IS NULL AND detail IS NULL AND freed_bytes IS NULL AND freed_by IS NULL AND blocker IS NULL) OR (state = 'Verifying' AND 1 AND (approved_at IS NOT NULL OR NOT (kind IN ('DriverAction'))) AND started_at IS NULL AND finished_at IS NULL AND detail IS NULL AND freed_bytes IS NULL AND freed_by IS NULL AND blocker IS NULL) OR (state = 'Executing' AND 1 AND (approved_at IS NOT NULL OR NOT (kind IN ('DriverAction'))) AND started_at IS NOT NULL AND finished_at IS NULL AND detail IS NULL AND freed_bytes IS NULL AND freed_by IS NULL AND blocker IS NULL) OR (state = 'Done' AND 1 AND (approved_at IS NOT NULL OR NOT (kind IN ('DriverAction'))) AND started_at IS NOT NULL AND finished_at IS NOT NULL AND 1 AND 1 AND 1 AND blocker IS NULL) OR (state = 'Failed' AND 1 AND (approved_at IS NOT NULL OR NOT (kind IN ('DriverAction'))) AND started_at IS NOT NULL AND finished_at IS NOT NULL AND detail IS NOT NULL AND freed_bytes IS NULL AND freed_by IS NULL AND blocker IS NULL) OR (state = 'Held' AND 1 AND approved_at IS NOT NULL AND started_at IS NULL AND finished_at IS NULL AND detail IS NOT NULL AND freed_bytes IS NULL AND freed_by IS NULL AND blocker IS NOT NULL) OR (state = 'Invalidated' AND 1 AND 1 AND started_at IS NULL AND finished_at IS NOT NULL AND detail IS NOT NULL AND freed_bytes IS NULL AND freed_by IS NULL AND blocker IS NULL) OR (state = 'Withdrawn' AND 1 AND 1 AND started_at IS NULL AND finished_at IS NOT NULL AND detail IN ('Kept', 'Aborted', 'Postponed') AND freed_bytes IS NULL AND freed_by IS NULL AND blocker IS NULL)"
+        },
+        "step_discard": {
+          "name": "step_discard",
+          "value": "discard_changes = 0 OR (discard_changes = 1 AND decision = 'Trash' AND (kind IN ('DriverAction') AND json_extract(spec, '$.kind') IS 'RemoveWorktree'))"
+        },
+        "step_confirm": {
+          "name": "step_confirm",
+          "value": "confirm_destructive = 0 OR (confirm_destructive = 1 AND decision = 'Trash' AND kind IN ('DriverAction', 'DriverChore') AND json_extract(spec, '$.effect._tag') NOT IN ('ReportOnly') AND ((json_extract(spec, '$.risk') IN ('External') AND NOT (json_extract(spec, '$.facts.pr.state') IS 'Merged')) OR (NOT (json_extract(spec, '$.risk') IN ('External')) AND json_extract(spec, '$.regenerates') IN ('Lost'))))"
+        },
+        "step_decision": {
+          "name": "step_decision",
+          "value": "(decision IS NULL) = (approved_at IS NULL) AND (decision IS NULL OR decision IN ('Trash', 'Keep30', 'Keep90', 'KeepForever', 'Later')) AND (decision IS NULL OR decision = 'Trash' OR state IN ('Approved', 'Invalidated', 'Withdrawn'))"
+        },
+        "step_no": {
+          "name": "step_no",
+          "value": "\"step\".\"no\" >= 1"
+        },
+        "step_freed": {
+          "name": "step_freed",
+          "value": "(freed_bytes IS NULL OR freed_bytes >= 0) AND (freed_by IS NULL) = (freed_bytes IS NULL) AND (freed_by IS NULL OR freed_by IN ('Measured', 'Reported'))"
+        },
+        "step_blocker": {
+          "name": "step_blocker",
+          "value": "blocker IS NULL OR json_valid(blocker)"
+        }
+      }
+    },
+    "measure_action": {
+      "name": "measure_action",
+      "columns": {
+        "snapshot_id": {
+          "name": "snapshot_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "driver": {
+          "name": "driver",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "alternative_of": {
+          "name": "alternative_of",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "preselect": {
+          "name": "preselect",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "risk": {
+          "name": "risk",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "regenerates": {
+          "name": "regenerates",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'Unknown'"
+        },
+        "frees": {
+          "name": "frees",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "why": {
+          "name": "why",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "details": {
+          "name": "details",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "effect": {
+          "name": "effect",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hint": {
+          "name": "hint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "open": {
+          "name": "open",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "node": {
+          "name": "node",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "whole": {
+          "name": "whole",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "due": {
+          "name": "due",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "facts": {
+          "name": "facts",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "act": {
+          "name": "act",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "measure_action_snapshot_id_driver_key_measure_owner_snapshot_id_driver_key_fk": {
+          "name": "measure_action_snapshot_id_driver_key_measure_owner_snapshot_id_driver_key_fk",
+          "tableFrom": "measure_action",
+          "columnsFrom": [
+            "snapshot_id",
+            "driver",
+            "key"
+          ],
+          "tableTo": "measure_owner",
+          "columnsTo": [
+            "snapshot_id",
+            "driver",
+            "key"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "measure_action_snapshot_id_driver_key_node_measure_node_snapshot_id_driver_key_id_fk": {
+          "name": "measure_action_snapshot_id_driver_key_node_measure_node_snapshot_id_driver_key_id_fk",
+          "tableFrom": "measure_action",
+          "columnsFrom": [
+            "snapshot_id",
+            "driver",
+            "key",
+            "node"
+          ],
+          "tableTo": "measure_node",
+          "columnsTo": [
+            "snapshot_id",
+            "driver",
+            "key",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "measure_action_snapshot_id_driver_key_id_pk": {
+          "columns": [
+            "snapshot_id",
+            "driver",
+            "key",
+            "id"
+          ],
+          "name": "measure_action_snapshot_id_driver_key_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "measure_action_whole": {
+          "name": "measure_action_whole",
+          "value": "\"measure_action\".\"node\" IS NOT NULL OR \"measure_action\".\"whole\" = 0"
+        },
+        "measure_action_act": {
+          "name": "measure_action_act",
+          "value": "\"measure_action\".\"act\" IS NULL OR \"measure_action\".\"effect\" != 'ReportOnly'"
+        },
+        "measure_action_frees": {
+          "name": "measure_action_frees",
+          "value": "\"measure_action\".\"frees\" IS NULL OR \"measure_action\".\"frees\" >= 0"
+        }
+      }
+    },
+    "measure_claim": {
+      "name": "measure_claim",
+      "columns": {
+        "snapshot_id": {
+          "name": "snapshot_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "path": {
+          "name": "path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "driver": {
+          "name": "driver",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "facet": {
+          "name": "facet",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "unreadable": {
+          "name": "unreadable",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "node": {
+          "name": "node",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "measure_claim_owner": {
+          "name": "measure_claim_owner",
+          "columns": [
+            "snapshot_id",
+            "driver",
+            "key"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "measure_claim_snapshot_id_driver_key_measure_owner_snapshot_id_driver_key_fk": {
+          "name": "measure_claim_snapshot_id_driver_key_measure_owner_snapshot_id_driver_key_fk",
+          "tableFrom": "measure_claim",
+          "columnsFrom": [
+            "snapshot_id",
+            "driver",
+            "key"
+          ],
+          "tableTo": "measure_owner",
+          "columnsTo": [
+            "snapshot_id",
+            "driver",
+            "key"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "measure_claim_snapshot_id_driver_key_node_measure_node_snapshot_id_driver_key_id_fk": {
+          "name": "measure_claim_snapshot_id_driver_key_node_measure_node_snapshot_id_driver_key_id_fk",
+          "tableFrom": "measure_claim",
+          "columnsFrom": [
+            "snapshot_id",
+            "driver",
+            "key",
+            "node"
+          ],
+          "tableTo": "measure_node",
+          "columnsTo": [
+            "snapshot_id",
+            "driver",
+            "key",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "measure_claim_snapshot_id_path_pk": {
+          "columns": [
+            "snapshot_id",
+            "path"
+          ],
+          "name": "measure_claim_snapshot_id_path_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "measure_claim_bytes": {
+          "name": "measure_claim_bytes",
+          "value": "\"measure_claim\".\"bytes\" >= 0"
+        }
+      }
+    },
+    "measure_conflict": {
+      "name": "measure_conflict",
+      "columns": {
+        "snapshot_id": {
+          "name": "snapshot_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "path": {
+          "name": "path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "decided": {
+          "name": "decided",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "candidates": {
+          "name": "candidates",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "measure_conflict_snapshot_id_measure_snapshot_id_fk": {
+          "name": "measure_conflict_snapshot_id_measure_snapshot_id_fk",
+          "tableFrom": "measure_conflict",
+          "columnsFrom": [
+            "snapshot_id"
+          ],
+          "tableTo": "measure_snapshot",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "measure_conflict_snapshot_id_path_pk": {
+          "columns": [
+            "snapshot_id",
+            "path"
+          ],
+          "name": "measure_conflict_snapshot_id_path_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "measure_node": {
+      "name": "measure_node",
+      "columns": {
+        "snapshot_id": {
+          "name": "snapshot_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "driver": {
+          "name": "driver",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "parent": {
+          "name": "parent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "parent_path": {
+          "name": "parent_path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "parent_present": {
+          "name": "parent_present",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "facts": {
+          "name": "facts",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "measure_node_snapshot_id_driver_key_measure_owner_snapshot_id_driver_key_fk": {
+          "name": "measure_node_snapshot_id_driver_key_measure_owner_snapshot_id_driver_key_fk",
+          "tableFrom": "measure_node",
+          "columnsFrom": [
+            "snapshot_id",
+            "driver",
+            "key"
+          ],
+          "tableTo": "measure_owner",
+          "columnsTo": [
+            "snapshot_id",
+            "driver",
+            "key"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "measure_node_snapshot_id_driver_key_parent_measure_node_snapshot_id_driver_key_id_fk": {
+          "name": "measure_node_snapshot_id_driver_key_parent_measure_node_snapshot_id_driver_key_id_fk",
+          "tableFrom": "measure_node",
+          "columnsFrom": [
+            "snapshot_id",
+            "driver",
+            "key",
+            "parent"
+          ],
+          "tableTo": "measure_node",
+          "columnsTo": [
+            "snapshot_id",
+            "driver",
+            "key",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "measure_node_snapshot_id_driver_key_id_pk": {
+          "columns": [
+            "snapshot_id",
+            "driver",
+            "key",
+            "id"
+          ],
+          "name": "measure_node_snapshot_id_driver_key_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "measure_node_parent": {
+          "name": "measure_node_parent",
+          "value": "(\"measure_node\".\"parent\" IS NULL OR \"measure_node\".\"parent_path\" IS NULL) AND (\"measure_node\".\"parent_path\" IS NULL) = (\"measure_node\".\"parent_present\" IS NULL)"
+        }
+      }
+    },
+    "measure_owner": {
+      "name": "measure_owner",
+      "columns": {
+        "snapshot_id": {
+          "name": "snapshot_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "driver": {
+          "name": "driver",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "complete": {
+          "name": "complete",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reclaimable_bytes": {
+          "name": "reclaimable_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "potential_bytes": {
+          "name": "potential_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ignored": {
+          "name": "ignored",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "measure_owner_snapshot_id_measure_snapshot_id_fk": {
+          "name": "measure_owner_snapshot_id_measure_snapshot_id_fk",
+          "tableFrom": "measure_owner",
+          "columnsFrom": [
+            "snapshot_id"
+          ],
+          "tableTo": "measure_snapshot",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "measure_owner_snapshot_id_driver_key_pk": {
+          "columns": [
+            "snapshot_id",
+            "driver",
+            "key"
+          ],
+          "name": "measure_owner_snapshot_id_driver_key_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "measure_owner_category": {
+          "name": "measure_owner_category",
+          "value": "category IN ('Repos', 'Worktrees', 'Apps', 'Caches', 'Docker', 'Simulators', 'Artifacts', 'DevTools', 'Packages', 'Runtimes', 'Models', 'Archives', 'System', 'Cloud', 'AppleData', 'Unknown', 'Homebrew', 'DevToolData', 'Downloads')"
+        },
+        "measure_owner_bytes": {
+          "name": "measure_owner_bytes",
+          "value": "\"measure_owner\".\"reclaimable_bytes\" >= 0 AND \"measure_owner\".\"potential_bytes\" >= 0"
+        }
+      }
+    },
+    "measure_skipped_driver": {
+      "name": "measure_skipped_driver",
+      "columns": {
+        "snapshot_id": {
+          "name": "snapshot_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "driver": {
+          "name": "driver",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "installed": {
+          "name": "installed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "measure_skipped_driver_snapshot_id_measure_snapshot_id_fk": {
+          "name": "measure_skipped_driver_snapshot_id_measure_snapshot_id_fk",
+          "tableFrom": "measure_skipped_driver",
+          "columnsFrom": [
+            "snapshot_id"
+          ],
+          "tableTo": "measure_snapshot",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "measure_skipped_driver_snapshot_id_driver_pk": {
+          "columns": [
+            "snapshot_id",
+            "driver"
+          ],
+          "name": "measure_skipped_driver_snapshot_id_driver_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

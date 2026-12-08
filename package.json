@@ -1,0 +1,104 @@
+{
+  "name": "oclean",
+  "version": "0.1.0-alpha.0",
+  "description": "Alpha: a consent-first disk cleanup for macOS developers (idle repos, worktrees, unused apps, caches), as a CLI and an OpenCode Desktop plugin",
+  "keywords": [
+    "cleanup",
+    "developer-tools",
+    "disk",
+    "macos",
+    "opencode",
+    "opencode-plugin"
+  ],
+  "homepage": "https://github.com/goszczynskip/oclean#readme",
+  "bugs": {
+    "url": "https://github.com/goszczynskip/oclean/issues"
+  },
+  "license": "GPL-3.0-only",
+  "author": "Piotr Goszczyński",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/goszczynskip/oclean.git"
+  },
+  "bin": {
+    "oclean": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "drizzle",
+    ".agents/skills/mac-cleanup/SKILL.md",
+    "config.example.json",
+    "NOTICE",
+    "CHANGELOG.md"
+  ],
+  "os": [
+    "darwin"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./dist/server.js",
+    "./gui-experimental": "./dist/gui-experimental.cjs",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "cleanup": "node src/main.ts",
+    "test": "vitest run --reporter=dot",
+    "test:random": "OCLEAN_RANDOM_SEEDS=1 vitest run --reporter=dot",
+    "typecheck": "effect-tsgo tsc@7.0.2 --noEmit && effect-tsgo tsc@7.0.2 --noEmit -p plugin && effect-tsgo tsc@7.0.2 --noEmit -p e2e/driver",
+    "lint": "effect-tsgo oxlint --type-aware --deny-warnings --report-unused-disable-directives",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "db:generate": "drizzle-kit generate",
+    "docs:gen": "node scripts/docs.ts",
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build:plugin",
+    "build:plugin": "pnpm --dir plugin exec vite build",
+    "e2e": "node e2e/run.ts",
+    "build": "node scripts/build.ts",
+    "prepack": "node scripts/build.ts",
+    "changeset": "changeset",
+    "version-packages": "changeset version",
+    "release": "changeset publish --tag latest"
+  },
+  "dependencies": {
+    "better-sqlite3": "13.2.0"
+  },
+  "devDependencies": {
+    "@changesets/cli": "3.1.0",
+    "@effect/platform-node": "4.1.0",
+    "@effect/tsgo": "0.73.7",
+    "@oxlint/plugins": "1.95.0",
+    "@tanstack/oracles": "0.0.1",
+    "@types/better-sqlite3": "9.6.0",
+    "@types/node": "24.13.4",
+    "drizzle-kit": "0.31.11",
+    "drizzle-orm": "0.45.4",
+    "effect": "4.1.0",
+    "esbuild": "0.25.12",
+    "fast-check": "4.11.0",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
+    "oxlint-plugin-complexity": "4.2.0",
+    "oxlint-tsgolint": "7.0.2008",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  },
+  "peerDependencies": {
+    "@opencode/plugin": "2.4.x",
+    "effect": "4.1.x"
+  },
+  "peerDependenciesMeta": {
+    "@opencode/plugin": {
+      "optional": true
+    },
+    "effect": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@12.26.0"
+}

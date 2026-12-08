@@ -1,0 +1,87 @@
+# Releases with changesets (RELEASING.md). On every push to main, `select` reads the tree:
+# - changesets pending in .changeset/ → `version` opens or updates the "Version Packages" pull
+#   request (changeset version: package.json's version, CHANGELOG.md);
+# - none, and package.json's version is not on npm yet (that pull request was merged) →
+#   `publish` checks the tree and runs `pnpm release` (changeset publish --tag latest): pnpm
+#   publish with npm trusted publishing (OIDC; the first one only with a one-day NPM_TOKEN) and provenance, then the tag
+#   v<version> and its GitHub release.
+# Only `publish` can mint an npm token (id-token: write). npm's trusted publisher names this
+# file: keep the name release.yml.
+name: release
+
+on:
+  push:
+    branches: [main]
+
+concurrency: ${{ github.workflow }}-${{ github.ref }}
+
+permissions:
+  contents: read
+
+jobs:
+  select:
+    runs-on: macos-latest
+    outputs:
+      mode: ${{ steps.mode.outputs.mode }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - id: mode
+        uses: changesets/action/select-mode@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+
+  version:
+    needs: select
+    if: needs.select.outputs.mode == 'version'
+    runs-on: macos-latest
+    permissions:
+      contents: write # the version commit on its branch
+      pull-requests: write # the "Version Packages" pull request
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - uses: changesets/action/version@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        with:
+          script: pnpm version-packages
+          commit-message: Version Packages
+          pr-title: Version Packages
+
+  publish:
+    needs: select
+    if: needs.select.outputs.mode == 'publish'
+    runs-on: macos-latest
+    permissions:
+      contents: write # the tag and the GitHub release
+      id-token: write # npm trusted publishing and provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # No dependency cache in a job that publishes.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - run: brew install zstd
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - uses: changesets/action/publish@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        with:
+          script: pnpm release
+          create-github-releases: true
+        env:
+          # Provenance or no publish: from a private repository npm refuses it, rather than
+          # publishing without it in silence.
+          PNPM_CONFIG_PROVENANCE: "true"
+          # Only for the very first publish (RELEASING.md): npm tries OIDC first, and the secret
+          # is deleted once the trusted publisher exists, so this is empty from then on.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

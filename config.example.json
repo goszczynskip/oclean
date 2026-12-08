@@ -1,0 +1,28 @@
+{
+  "repos": {
+    "roots": ["~/Workspace", "~/Documents", "~/.local/share/opencode/worktree"],
+    "archive_roots": ["~/Workspace", "~/Documents"],
+    "archive_dir": "~/Archive/repos",
+    "keep": ["~/Workspace/important-project"],
+    "delete": {
+      "paths": ["~/Workspace/tutorials/**", "~/Workspace/playground/**"],
+      "names": ["test-*", "*-test", "*-test-*", "*test"]
+    },
+    "archive_days": 90,
+    "worktree_days": 30,
+    "artifact_days": 30,
+    "delete_remote_branches": true,
+    "artifact_rules": [
+      { "name": "_build", "when": { "sibling": ["mix.exs"] }, "label": "Elixir build" },
+      { "name": "zig-cache", "when": { "sibling": ["build.zig"] } },
+      { "name": "elm-stuff", "when": { "indicator": true } }
+    ],
+    "artifact_rules_disabled": []
+  },
+
+  "apps": { "keep": ["com.apple.Safari", "org.mozilla.firefox"], "unused_days": 90 },
+  "docker": { "unused_days": 30, "keep": [] },
+  "xcode": { "simulator_days": 90 },
+
+  "sources": { "merged_prs": true, "caches": false, "docker": false, "simulators": false }
+}

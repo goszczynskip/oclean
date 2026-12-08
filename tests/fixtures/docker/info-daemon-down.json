@@ -1,0 +1,1 @@
+{"ID":"","Containers":0,"Images":0,"Driver":"","DockerRootDir":"","Name":"","OperatingSystem":"","OSType":"","ServerVersion":"","ServerErrors":["Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?"],"ClientInfo":{"Version":"28.0.4","Context":"default"}}

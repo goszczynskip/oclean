@@ -1,0 +1,247 @@
+{
+  "$schema": "./node_modules/@effect/tsgo/oxlint-schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "node", "promise", "effecttsgo"],
+  "jsPlugins": ["oxlint-plugin-complexity", "./tools/oxlint-local/plugin.ts"],
+  "env": {
+    "es2024": true,
+    "node": true
+  },
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "error",
+    "pedantic": "warn"
+  },
+  "rules": {
+    "eslint/no-new": "off",
+    "eslint/no-await-in-loop": "off",
+    "eslint/no-underscore-dangle": "off",
+    "eslint/require-await": "off",
+    "eslint/require-unicode-regexp": "off",
+    "eslint/no-inline-comments": "off",
+    "eslint/complexity": "off",
+    "import/max-dependencies": "off",
+    "complexity/complexity": [
+      "error",
+      {
+        "cognitive": 15,
+        "cyclomatic": 999
+      }
+    ],
+    "eslint/max-depth": [
+      "error",
+      {
+        "max": 3
+      }
+    ],
+    "eslint/max-nested-callbacks": [
+      "error",
+      {
+        "max": 3
+      }
+    ],
+    "eslint/max-params": [
+      "error",
+      {
+        "max": 4
+      }
+    ],
+    "eslint/max-lines-per-function": [
+      "error",
+      {
+        "max": 80,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
+    "eslint/max-lines": [
+      "error",
+      {
+        "max": 300,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
+    "eslint/no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "node:test",
+            "message": "Vitest is the only test runner: import from vitest."
+          },
+          {
+            "name": "solid-js",
+            "importNames": ["createResource", "lazy"],
+            "message": "A plugin render must never suspend: the host has no Suspense around plugin contributions, so a read suspends the window's routed screen. Read RPC data with createLoad (plugin/src/gui/loadState.ts): it never suspends, and its Load says Unknown, Loading, Failed or Known."
+          },
+          {
+            "name": "@opencode/plugin/gui",
+            "importNames": ["createLatest"],
+            "message": "createLatest keeps the previous key's answer as `latest` while the next is read, and leaves `latest` undefined after a failure as before the first answer: a view cannot tell not-yet-read, failed and another key's data apart. Read RPC data with createLoad (plugin/src/gui/loadState.ts), whose Load says which, numbers its requests and drops an answer older than one taken."
+          }
+        ]
+      }
+    ],
+    "effecttsgo/global-date-in-effect": "error",
+    "effecttsgo/missing-effect-service-dependency": "error",
+    "effecttsgo/service-not-as-class": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/prefer-readonly-parameter-types": "off",
+    "typescript/strict-boolean-expressions": "off",
+    "typescript/no-unsafe-assignment": "off",
+    "typescript/no-unsafe-member-access": "off",
+    "typescript/no-unsafe-call": "off",
+    "typescript/no-unsafe-argument": "off",
+    "typescript/no-unsafe-return": "off",
+    "typescript/no-unsafe-type-assertion": "off",
+    "typescript/require-await": "off",
+    "typescript/no-confusing-void-expression": "off",
+    "typescript/strict-void-return": "off"
+  },
+  "ignorePatterns": ["node_modules/**", "dist/**", "drizzle/**", "plugin/dist/**"],
+  "overrides": [
+    {
+      "files": ["tests/**/*.ts", "e2e/scenarios/**/*.test.ts"],
+      "plugins": [
+        "typescript",
+        "unicorn",
+        "oxc",
+        "import",
+        "node",
+        "promise",
+        "effecttsgo",
+        "vitest"
+      ],
+      "rules": {
+        "typescript/no-floating-promises": "off",
+        "vitest/no-focused-tests": "error",
+        "vitest/no-identical-title": "error",
+        "vitest/valid-title": "error",
+        "vitest/valid-describe-callback": "error",
+        "vitest/no-duplicate-hooks": "error",
+        "vitest/hoisted-apis-on-top": "error",
+        "vitest/no-test-return-statement": "error",
+        "eslint/max-lines-per-function": [
+          "error",
+          {
+            "max": 200,
+            "skipBlankLines": true,
+            "skipComments": true
+          }
+        ],
+        "eslint/max-lines": [
+          "error",
+          {
+            "max": 500,
+            "skipBlankLines": true,
+            "skipComments": true
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/**/*.ts", "plugin/src/**/*.ts", "plugin/src/**/*.tsx"],
+      "rules": {
+        "local/json-parse-decoded": "error",
+        "local/throw-only-in-attempt": "error",
+        "local/no-glob-regex": "error",
+        "local/no-panel-loader": "error",
+        "local/provide-only-in-root": [
+          "error",
+          {
+            "allow": ["src/cli/layers.ts", "src/cli/shared.ts", "src/main.ts"]
+          }
+        ],
+        "local/pure-module": [
+          "error",
+          {
+            "modules": [
+              "src/domain/**",
+              "src/contract/**",
+              "plugin/src/gui/disk/activityModel.ts",
+              "plugin/src/gui/disk/askModel.ts",
+              "plugin/src/gui/disk/cleanModel.ts",
+              "plugin/src/gui/disk/confirmModel.ts",
+              "plugin/src/gui/disk/gateModel.ts",
+              "plugin/src/gui/disk/headerModel.ts",
+              "plugin/src/gui/disk/ignoreModel.ts",
+              "plugin/src/gui/disk/listModel.ts",
+              "plugin/src/gui/disk/runBarModel.ts",
+              "plugin/src/gui/disk/surveyModel.ts",
+              "plugin/src/gui/disk/toolsModel.ts",
+              "plugin/src/gui/disk/tree/build.ts",
+              "plugin/src/gui/disk/tree/figures.ts",
+              "plugin/src/gui/disk/tree/graphTree.ts",
+              "plugin/src/gui/disk/tree/leaf.ts",
+              "plugin/src/gui/disk/tree/marks.ts",
+              "plugin/src/gui/disk/tree/pick.ts",
+              "plugin/src/gui/disk/tree/runFigures.ts",
+              "plugin/src/gui/disk/tree/stopDefs.ts",
+              "plugin/src/gui/disk/tree/graph.ts",
+              "plugin/src/gui/disk/tree/ticks.ts",
+              "plugin/src/gui/disk/tree/tips.ts",
+              "plugin/src/gui/ui/tipPlace.ts",
+              "src/engine/confinement.ts",
+              "src/engine/drivers/appFootprint/appActions.ts",
+              "src/engine/drivers/appFootprint/appIndex.ts",
+              "src/engine/drivers/appFootprint/claims.ts",
+              "src/engine/drivers/appFootprint/classify.ts",
+              "src/engine/drivers/appFootprint/launchAgents.ts",
+              "src/engine/drivers/appFootprint/proposal.ts",
+              "src/engine/drivers/appFootprint/protection.ts",
+              "src/engine/drivers/appFootprint/uninstall.ts",
+              "src/engine/drivers/appFootprint/vendor.ts",
+              "src/engine/drivers/cloud/providers.ts",
+              "src/engine/drivers/docker/detail.ts",
+              "src/engine/drivers/docker/listings.ts",
+              "src/engine/drivers/docker/output.ts",
+              "src/engine/drivers/downloads/kinds.ts",
+              "src/engine/drivers/runtimes/versions.ts",
+              "src/engine/drivers/shared/versions.ts",
+              "src/engine/graph.ts",
+              "src/engine/leftovers.ts",
+              "src/engine/modes.ts",
+              "src/engine/protection.ts",
+              "src/engine/reclaim.ts",
+              "src/engine/rule.ts",
+              "src/engine/selection.ts",
+              "src/engine/stopRules.ts",
+              "src/engine/stops.ts",
+              "src/engine/switches.ts"
+            ],
+            "impure": [
+              "node:fs",
+              "node:fs/promises",
+              "node:child_process",
+              "node:os",
+              "node:net",
+              "node:http",
+              "node:https",
+              "node:worker_threads",
+              "better-sqlite3",
+              "drizzle-orm",
+              "drizzle-orm/**",
+              "src/system/**",
+              "src/store/**",
+              "plugin/src/server.ts",
+              "plugin/src/server/**"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/engine/drivers/**/*.ts"],
+      "rules": {
+        "local/facts-decoded-once": "error"
+      }
+    },
+    {
+      "files": ["e2e/scenarios/**/*.ts", "e2e/support/**/*.ts"],
+      "rules": {
+        "local/no-class-selector": "error"
+      }
+    }
+  ]
+}

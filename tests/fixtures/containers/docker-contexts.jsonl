@@ -1,0 +1,6 @@
+{"Name":"default","Description":"Current DOCKER_HOST based configuration","DockerEndpoint":"unix:///var/run/docker.sock","Current":false,"Error":"","ContextType":"moby"}
+{"Name":"desktop-linux","Description":"Docker Desktop","DockerEndpoint":"unix:///Users/test/.docker/run/docker.sock","Current":true,"Error":"","ContextType":"moby"}
+{"Name":"orbstack","Description":"OrbStack","DockerEndpoint":"unix:///Users/test/.orbstack/run/docker.sock","Current":false,"Error":"","ContextType":"moby"}
+{"Name":"colima","Description":"colima","DockerEndpoint":"unix:///Users/test/.colima/default/docker.sock","Current":false,"Error":"","ContextType":"moby"}
+{"Name":"lima-dev","Description":"","DockerEndpoint":"unix:///Users/test/.lima/dev/sock/docker.sock","Current":false,"Error":"","ContextType":"moby"}
+{"Name":"build-server","Description":"remote","DockerEndpoint":"tcp://build.example:2376","Current":false,"Error":"","ContextType":"moby"}

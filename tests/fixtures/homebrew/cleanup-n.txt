@@ -1,0 +1,35 @@
+Warning: Skipping /opt/homebrew/Cellar/openexr/3.4.1: most recent version 3.5.5 not installed
+Warning: Skipping /opt/homebrew/Cellar/pcre2/10.48: most recent version 10.49 not installed
+Warning: Skipping /opt/homebrew/Cellar/pulumi/3.261.0: most recent version 3.278.0 not installed
+Warning: Skipping /opt/homebrew/Cellar/python@3.13/3.13.8: most recent version 3.13.18 not installed
+Warning: Skipping /opt/homebrew/Cellar/unbound/1.24.0: most recent version 1.26.2 not installed
+Would remove: /opt/homebrew/Cellar/brotli/1.2.0 (33 files, 1.9MB)
+Would remove: /opt/homebrew/Cellar/c-ares/1.34.5 (176 files, 1.1MB)
+Would remove: /opt/homebrew/Cellar/ca-certificates/2025-12-02 (4 files, 236.4KB)
+Would remove: /opt/homebrew/Cellar/fmt/12.1.0 (29 files, 1.1MB)
+Would remove: /opt/homebrew/Cellar/highway/1.3.0 (81 files, 5.6MB)
+Would remove: /opt/homebrew/Cellar/libnghttp2/1.66.0 (14 files, 861.2KB)
+Would remove: /opt/homebrew/Cellar/libnghttp2/1.67.1 (14 files, 757.2KB)
+Would remove: /opt/homebrew/Cellar/libuv/1.52.1 (35 files, 1.3MB)
+Would remove: /opt/homebrew/Cellar/lz4/1.10.0 (24 files, 731.3KB)
+Would remove: /opt/homebrew/Cellar/openexr/3.3.4 (210 files, 5MB)
+Would remove: /opt/homebrew/Cellar/pcre2/10.47_1 (244 files, 7.3MB)
+Would remove: /opt/homebrew/Cellar/pulumi/3.138.0 (22 files, 286.1MB)
+Would remove: /opt/homebrew/Cellar/python@3.13/3.13.0_1 (3,255 files, 68.1MB)
+Would remove: /opt/homebrew/Cellar/python@3.13/3.13.1 (3,269 files, 68.4MB)
+Would remove: /opt/homebrew/Cellar/readline/8.3.3 (56 files, 2.7MB)
+Would remove: /opt/homebrew/Cellar/sqlite/3.50.4 (13 files, 5.1MB)
+Would remove: /opt/homebrew/Cellar/sqlite/3.51.1 (13 files, 5.2MB)
+Would remove: /opt/homebrew/Cellar/sqlite/3.51.2_1 (13 files, 5.2MB)
+Would remove: /opt/homebrew/Cellar/unbound/1.23.0 (59 files, 6.5MB)
+Would remove: /opt/homebrew/Cellar/xz/5.8.2 (96 files, 2.7MB)
+Would remove: /Users/test/Library/Caches/Homebrew/bootsnap/dcd0927aacd895c8d923d77e1bc4533c0eb435095cfae69f090564648a64c555 (826 files, 7.8MB)
+Would remove: /Users/test/Library/Caches/Homebrew/bootsnap/1648b9c0eb5134fdce8dfbcecb391fcc931156d9b42dd086d11aea90ad04efe9 (1,121 files, 10.5MB)
+Would remove: /opt/homebrew/var/homebrew/tmp/.cellar/zstd (34 files, 2.7MB)
+Would remove (broken link): /opt/homebrew/bin/cmux
+Would remove (broken link): /opt/homebrew/bin/code
+Would remove (broken link): /opt/homebrew/share/man/man1/npm-hook.1
+Would remove (broken link): /opt/homebrew/share/man/man1/npm-run-script.1
+Would remove: /opt/homebrew/Library/Homebrew/vendor/portable-ruby/4.0.6_2 (1,707 files, 34.6MB)
+Would remove: /opt/homebrew/Library/Homebrew/vendor/portable-ruby/4.0.7 (1,707 files, 34.6MB)
+==> This operation would free approximately 566.2MB of disk space.

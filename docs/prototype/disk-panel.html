@@ -1,0 +1,3723 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Disk panel prototype — selection & depth</title>
+    <!--
+  Interactive prototype of the OpenCode Desktop plugin's Disk panel. One file, no build,
+  no network. Data: the measurement of 2026-12-03 (snapshot 10), rounded, paths shortened;
+  details the measurement lacks (docker images, simulators, toolchain and branch names, Colima)
+  are made up and marked "sample" in the panel.
+-->
+    <style>
+      :root {
+        --bg-page: #0b0b0b;
+        --bg-base: #151515;
+        --bg-1: #1b1b1b;
+        --bg-2: #242424;
+        --bg-3: #2e2e2e;
+        --border: #2a2a2a;
+        --border-strong: #4d4d4d;
+        --focus: #6ea8fe;
+        --text: #ececec;
+        --muted: #a3a3a3;
+        --faint: #6b6b6b;
+        --danger: #f87171;
+        --danger-bg: rgba(248, 113, 113, 0.1);
+        --danger-border: rgba(248, 113, 113, 0.35);
+        --warning: #fbbf24;
+        --warning-bg: rgba(251, 191, 36, 0.08);
+        --warning-border: rgba(251, 191, 36, 0.35);
+        --success: #4ade80;
+        --info: #60a5fa;
+        --info-bg: rgba(96, 165, 250, 0.08);
+        --info-border: rgba(96, 165, 250, 0.35);
+        --r-sm: 4px;
+        --r-md: 6px;
+        --fs: 13px;
+        --fs-s: 12px;
+        font-family:
+          -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        background: var(--bg-page);
+        color: var(--text);
+        font-size: var(--fs);
+      }
+      button {
+        font: inherit;
+        color: inherit;
+      }
+      .wrap {
+        max-width: 880px;
+        margin: 0 auto;
+        padding: 10px 12px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        height: 100vh;
+        min-height: 640px;
+      }
+      .toolbar {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .toolbar .line {
+        flex-wrap: wrap;
+        align-items: flex-start;
+      }
+      .toolbar .line > .tlabel {
+        padding-top: 6px;
+      }
+      .pills.states {
+        flex: 1;
+        min-width: 0;
+      }
+      .toolbar {
+        flex: none;
+      }
+      .toolbar h1 {
+        font-size: 13px;
+        font-weight: 600;
+        margin: 0 6px 0 0;
+      }
+      .pills {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 2px;
+        padding: 2px;
+        background: var(--bg-2);
+        border-radius: var(--r-md);
+      }
+      .pills button {
+        border: 0;
+        background: none;
+        color: var(--muted);
+        padding: 4px 10px;
+        border-radius: var(--r-sm);
+        cursor: pointer;
+        font-size: var(--fs-s);
+      }
+      .pills button:hover {
+        color: var(--text);
+      }
+      .pills button[aria-selected="true"] {
+        background: var(--bg-base);
+        color: var(--text);
+        box-shadow: 0 0 0 1px var(--border-strong);
+      }
+      .pills.states button[aria-selected="true"] {
+        box-shadow: 0 0 0 1px var(--info-border);
+      }
+      .tlabel {
+        font-size: 11px;
+        color: var(--faint);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        width: 52px;
+        flex: none;
+      }
+      details.notes {
+        font-size: var(--fs-s);
+        color: var(--muted);
+      }
+      details.notes summary {
+        cursor: pointer;
+        color: var(--faint);
+      }
+      .note {
+        line-height: 1.45;
+        background: var(--bg-1);
+        border: 1px solid var(--border);
+        border-radius: var(--r-md);
+        padding: 8px 10px;
+        margin-top: 6px;
+      }
+      .note b {
+        color: var(--text);
+        font-weight: 600;
+      }
+      .note p {
+        margin: 0 0 6px;
+      }
+      .note p:last-child {
+        margin: 0;
+      }
+
+      /* the frame: OpenCode Desktop's side panel */
+      .frame {
+        position: relative;
+        width: 100%;
+        flex: 1;
+        min-height: 0;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow: hidden;
+        background: var(--bg-base);
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+      }
+      .panel {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        min-width: 0;
+      }
+      .head {
+        flex: none;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--border);
+      }
+      .body {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 12px 16px;
+      }
+      .dock {
+        flex: none;
+        display: flex;
+        flex-direction: column;
+        border-top: 1px solid var(--border);
+        background: var(--bg-1);
+      }
+      .foot {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 16px;
+        min-height: 48px;
+      }
+      .line {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+      .grow {
+        flex: 1;
+        min-width: 0;
+      }
+      .label {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .num {
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+        white-space: nowrap;
+      }
+      .small {
+        font-size: var(--fs-s);
+      }
+      .strong {
+        font-weight: 600;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .faint {
+        color: var(--faint);
+      }
+      .danger {
+        color: var(--danger);
+      }
+      .warning {
+        color: var(--warning);
+      }
+      .success {
+        color: var(--success);
+      }
+      .ico {
+        width: 14px;
+        height: 14px;
+        flex: none;
+        display: inline-block;
+        vertical-align: -2px;
+      }
+      .ico svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 28px;
+        padding: 0 10px;
+        border-radius: var(--r-sm);
+        border: 1px solid var(--border-strong);
+        background: var(--bg-2);
+        color: var(--text);
+        cursor: pointer;
+        white-space: nowrap;
+        font-size: var(--fs-s);
+      }
+      .btn:hover:not(:disabled) {
+        background: var(--bg-3);
+      }
+      .btn:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .btn.contrast {
+        background: var(--text);
+        color: #111;
+        border-color: var(--text);
+        font-weight: 600;
+      }
+      .btn.contrast:hover:not(:disabled) {
+        background: #fff;
+      }
+      .btn.danger {
+        background: var(--danger);
+        border-color: var(--danger);
+        color: #1a0b0b;
+        font-weight: 600;
+      }
+      .btn.ghost {
+        background: none;
+        border-color: transparent;
+        color: var(--muted);
+      }
+      .btn.ghost:hover:not(:disabled) {
+        background: var(--bg-2);
+        color: var(--text);
+      }
+      .btn.icon {
+        width: 24px;
+        height: 24px;
+        padding: 0;
+        justify-content: center;
+      }
+      .spin {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        border: 1.5px solid var(--border-strong);
+        border-top-color: var(--text);
+        animation: spin 0.8s linear infinite;
+        flex: none;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      .track {
+        position: relative;
+        display: flex;
+        height: 10px;
+        border-radius: var(--r-sm);
+        overflow: hidden;
+        background: var(--bg-3);
+      }
+      .seg {
+        position: relative;
+        flex: none;
+        height: 100%;
+        background: var(--c);
+        transition:
+          opacity 120ms ease,
+          width 300ms ease;
+        cursor: default;
+      }
+      .seg + .seg {
+        border-left: 1px solid var(--bg-base);
+      }
+      .seg.muted {
+        opacity: 0.45;
+      }
+      .seg.used {
+        background: var(--faint);
+        opacity: 0.6;
+      }
+      .seg .chosen {
+        position: absolute;
+        right: 0;
+        top: 0;
+        bottom: 0;
+        background: repeating-linear-gradient(
+          135deg,
+          rgba(255, 255, 255, 0.85) 0 2px,
+          transparent 2px 4px
+        );
+      }
+      .seg[data-hover="cold"] {
+        opacity: 0.25;
+      }
+      .seg[data-hover="hot"] {
+        box-shadow: inset 0 0 0 1.5px var(--text);
+      }
+      .legend {
+        display: flex;
+        gap: 12px;
+        font-size: 11px;
+        color: var(--faint);
+      }
+      .legend i {
+        display: inline-block;
+        width: 10px;
+        height: 8px;
+        border-radius: 2px;
+        vertical-align: 0;
+        margin-right: 4px;
+      }
+
+      .dot {
+        flex: none;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--c);
+      }
+      .dot.off {
+        opacity: 0.3;
+      }
+      .dot.pulse {
+        animation: ring 1.2s ease-out infinite;
+      }
+      @keyframes ring {
+        0% {
+          box-shadow: 0 0 0 0 var(--c);
+        }
+        70% {
+          box-shadow: 0 0 0 6px transparent;
+        }
+        100% {
+          box-shadow: 0 0 0 0 transparent;
+        }
+      }
+
+      .listhead {
+        display: grid;
+        grid-template-columns: 16px minmax(0, 1fr) auto;
+        column-gap: 8px;
+        padding: 0 8px;
+        font-size: 11px;
+        color: var(--faint);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+      .list {
+        display: flex;
+        flex-direction: column;
+      }
+      .entry + .entry {
+        box-shadow: 0 -1px 0 var(--border);
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 16px minmax(0, 1fr) auto;
+        align-items: center;
+        column-gap: 8px;
+        min-height: 40px;
+        padding: 4px 8px;
+        border-radius: var(--r-sm);
+      }
+      .entry.hot > .row {
+        background: var(--bg-2);
+      }
+      .hit {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        border: 0;
+        background: none;
+        padding: 0;
+        cursor: pointer;
+        text-align: left;
+        align-self: stretch;
+      }
+      .hit .main {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .chev {
+        flex: none;
+        width: 12px;
+        height: 12px;
+        color: var(--faint);
+        transition: transform 120ms;
+      }
+      .chev[data-open="true"] {
+        transform: rotate(90deg);
+      }
+      .end {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        justify-content: flex-end;
+        white-space: nowrap;
+      }
+      .right {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        min-width: 112px;
+      }
+      .right .big {
+        font-variant-numeric: tabular-nums;
+      }
+      .right .sub {
+        font-size: 11px;
+        color: var(--faint);
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+      }
+      .meter {
+        display: block;
+        width: 112px;
+        height: 3px;
+        margin: 3px 0 2px;
+        border-radius: 2px;
+        background: var(--bg-3);
+        overflow: hidden;
+      }
+      .meter > span {
+        display: block;
+        height: 100%;
+        background: var(--c);
+        transition: width 200ms linear;
+      }
+      .check {
+        flex: none;
+        width: 16px;
+        height: 16px;
+        border-radius: var(--r-sm);
+        border: 1px solid var(--border-strong);
+        background: var(--bg-base);
+        padding: 0;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: #111;
+      }
+      .check[aria-checked="true"],
+      .check[aria-checked="mixed"] {
+        background: var(--text);
+        border-color: var(--text);
+      }
+      .check:disabled {
+        opacity: 0.35;
+        cursor: default;
+      }
+      .check svg {
+        width: 12px;
+        height: 12px;
+      }
+      .space {
+        width: 16px;
+      }
+      .expansion {
+        padding: 2px 0 10px 32px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .explain {
+        font-size: var(--fs-s);
+        color: var(--muted);
+        padding: 2px 8px 6px;
+        line-height: 1.4;
+      }
+      .item {
+        display: grid;
+        grid-template-columns: 16px minmax(0, 1fr) auto auto;
+        align-items: center;
+        column-gap: 8px;
+        padding: 4px 8px;
+        border-radius: var(--r-sm);
+        min-height: 36px;
+      }
+      .item:hover {
+        background: var(--bg-1);
+      }
+      .item .main {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .item .meta {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11px;
+        color: var(--muted);
+        min-width: 0;
+        flex-wrap: wrap;
+      }
+      .item.failed {
+        background: var(--danger-bg);
+      }
+      .why {
+        font-size: 11px;
+        color: var(--danger);
+        padding: 0 8px 6px 32px;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        padding: 0 5px;
+        border-radius: var(--r-sm);
+        font-size: 10.5px;
+        line-height: 16px;
+        white-space: nowrap;
+        color: var(--muted);
+        border: 1px solid var(--border-strong);
+      }
+      .badge.r-Medium {
+        color: var(--warning);
+        border-color: var(--warning-border);
+      }
+      .badge.r-High {
+        color: var(--danger);
+        border-color: var(--danger-border);
+      }
+      .badge.destr {
+        color: var(--danger);
+        border-color: var(--danger-border);
+        background: var(--danger-bg);
+      }
+      .badge.safe {
+        color: var(--success);
+        border-color: rgba(74, 222, 128, 0.3);
+      }
+      .badge.custom {
+        color: var(--info);
+        border-color: var(--info-border);
+      }
+      .seg2 {
+        display: inline-flex;
+        gap: 1px;
+        padding: 1px;
+        border-radius: var(--r-sm);
+        background: var(--bg-2);
+      }
+      .seg2 button {
+        border: 0;
+        background: none;
+        color: var(--muted);
+        font-size: 11px;
+        padding: 2px 7px;
+        border-radius: 3px;
+        cursor: pointer;
+        line-height: 16px;
+      }
+      .seg2 button[aria-pressed="true"] {
+        background: var(--bg-base);
+        color: var(--text);
+        box-shadow: 0 0 0 1px var(--border-strong);
+      }
+      .seg2 button:disabled {
+        opacity: 0.35;
+        cursor: default;
+      }
+      .seg2.custom {
+        box-shadow: 0 0 0 1px var(--info-border);
+      }
+      .depthseg {
+        align-items: center;
+      }
+      .seg2.mixed {
+        box-shadow: 0 0 0 1px var(--border-strong);
+        background: repeating-linear-gradient(135deg, var(--bg-2) 0 4px, var(--bg-1) 4px 8px);
+      }
+      .segdash {
+        color: var(--muted);
+        font-size: 12px;
+        padding: 0 4px 0 6px;
+        line-height: 16px;
+      }
+      .seg2 button.destrstop {
+        color: #e8a0a0;
+      }
+      .seg2 button.destrstop[aria-pressed="true"] {
+        color: var(--danger);
+        box-shadow: 0 0 0 1px var(--danger-border);
+      }
+      .node .hit.main.withicon {
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+      }
+      .node .col {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        min-width: 0;
+        gap: 1px;
+      }
+      .appicon {
+        width: 24px;
+        height: 24px;
+        flex: none;
+        border-radius: 5px;
+      }
+      .lab {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+      }
+      .lab .label {
+        min-width: 0;
+      }
+      .node .titlehit {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        align-self: center;
+      }
+      .node.covered .lab,
+      .node.covered .lab .label {
+        color: var(--faint);
+      }
+      .where {
+        font-size: 11px;
+        white-space: nowrap;
+      }
+      .oct {
+        width: 14px;
+        height: 14px;
+        flex: none;
+        color: var(--muted);
+      }
+      .pr {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        font-size: 11.5px;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .pr .oct {
+        width: 13px;
+        height: 13px;
+        color: currentColor;
+      }
+      .pr-open {
+        color: #3fb950;
+      }
+      .pr-merged {
+        color: #a371f7;
+      }
+      .pr-closed {
+        color: #f85149;
+      }
+      .pr-draft {
+        color: #8b949e;
+      }
+      .dirty {
+        color: var(--warning);
+        font-size: 10px;
+      }
+      .risk {
+        display: inline-flex;
+        width: 13px;
+        height: 13px;
+        flex: none;
+      }
+      .risk svg {
+        width: 100%;
+        height: 100%;
+      }
+      .risk.orange {
+        color: #f0883e;
+      }
+      .risk.red {
+        color: var(--danger);
+      }
+      .qwrap {
+        position: relative;
+        display: inline-flex;
+        flex: none;
+      }
+      .q {
+        width: 15px;
+        height: 15px;
+        border-radius: 50%;
+        border: 1px solid var(--border-strong);
+        background: none;
+        color: var(--faint);
+        font-size: 10px;
+        line-height: 13px;
+        padding: 0;
+        cursor: help;
+      }
+      .q:hover,
+      .qwrap.open .q {
+        color: var(--text);
+        border-color: var(--muted);
+      }
+      .tip {
+        display: none;
+        position: absolute;
+        top: 20px;
+        left: -10px;
+        z-index: 30;
+        width: 380px;
+        padding: 8px 10px;
+        border-radius: var(--r-md);
+        background: #202020;
+        border: 1px solid var(--border-strong);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+        font-size: 11.5px;
+        line-height: 1.4;
+        white-space: normal;
+        font-weight: 400;
+        color: var(--text);
+      }
+      .qwrap:hover .tip,
+      .q:focus-visible + .tip,
+      .qwrap.open .tip {
+        display: block;
+      }
+      .tip dl {
+        display: grid;
+        grid-template-columns: 112px minmax(0, 1fr);
+        gap: 3px 10px;
+        margin: 0;
+      }
+      .tip dt {
+        color: var(--faint);
+      }
+      .tip dd {
+        margin: 0;
+      }
+      .right .state {
+        color: var(--faint);
+        font-size: 11px;
+        margin-right: 6px;
+        font-weight: 400;
+      }
+      .node {
+        min-height: 34px;
+      }
+      .total {
+        display: grid;
+        grid-template-columns: 16px minmax(0, 1fr) auto;
+        column-gap: 8px;
+        padding: 8px 8px 0;
+        border-top: 1px solid var(--border-strong);
+        margin-top: 2px;
+        align-items: center;
+      }
+
+      /* B: depth control */
+      .depth {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        border-radius: var(--r-md);
+        background: var(--bg-1);
+      }
+      .stops {
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+      }
+      .stops::before {
+        content: "";
+        position: absolute;
+        left: 12.5%;
+        right: 12.5%;
+        top: 7px;
+        height: 2px;
+        background: var(--bg-3);
+      }
+      .stops .fill {
+        position: absolute;
+        left: 12.5%;
+        top: 7px;
+        height: 2px;
+        background: var(--text);
+        transition: width 150ms;
+      }
+      .stop {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        border: 0;
+        background: none;
+        cursor: pointer;
+        padding: 0;
+        color: var(--muted);
+      }
+      .stop .knob {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: var(--bg-base);
+        border: 2px solid var(--border-strong);
+        z-index: 1;
+      }
+      .stop[data-on="true"] .knob {
+        border-color: var(--text);
+        background: var(--text);
+      }
+      .stop[aria-pressed="true"] {
+        color: var(--text);
+      }
+      .stop[aria-pressed="true"] .knob {
+        box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.12);
+      }
+      .stop .t {
+        font-size: 11.5px;
+      }
+      .stop .s {
+        font-size: 10.5px;
+        color: var(--faint);
+        font-variant-numeric: tabular-nums;
+      }
+      .stops.custom .knob {
+        border-style: dashed;
+      }
+
+      /* asks box */
+      .asks {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin: 8px 12px 0;
+        padding: 8px 12px;
+        border-radius: var(--r-md);
+        border: 1px solid var(--warning-border);
+        background: var(--warning-bg);
+      }
+      .asks .ttl {
+        font-weight: 600;
+      }
+      .asks .opts {
+        display: flex;
+        gap: 6px;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        margin-top: 4px;
+      }
+      .asks ul {
+        margin: 2px 0 0;
+        padding-left: 16px;
+        font-size: var(--fs-s);
+        color: var(--muted);
+      }
+      .progress {
+        max-height: 260px;
+        overflow-y: auto;
+        padding: 8px 16px 0;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .step {
+        display: grid;
+        grid-template-columns: 14px minmax(0, 1fr) auto;
+        column-gap: 8px;
+        align-items: center;
+        font-size: var(--fs-s);
+      }
+
+      /* the one node component: owners → layers → leaves, with connector lines */
+      .tree {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .tree .tree {
+        margin-left: 13px;
+      }
+      .tree li {
+        position: relative;
+      }
+      .tree .tree > li {
+        padding-left: 14px;
+      }
+      .tree .tree > li::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        border-left: 1px solid var(--border-strong);
+      }
+      .tree .tree > li:last-child::before {
+        bottom: auto;
+        height: 20px;
+      }
+      .tree .tree > li::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 20px;
+        width: 10px;
+        border-top: 1px solid var(--border-strong);
+      }
+      .tree.roots > li + li {
+        border-top: 1px solid var(--border);
+      }
+      .node {
+        display: grid;
+        grid-template-columns: 12px 16px minmax(0, 1fr) auto;
+        align-items: center;
+        column-gap: 6px;
+        padding: 3px 6px;
+        min-height: 40px;
+        border-radius: var(--r-sm);
+      }
+      .node:hover {
+        background: var(--bg-1);
+      }
+      .node .main {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        min-width: 0;
+        gap: 1px;
+      }
+      .node .hit.main {
+        align-self: center;
+      }
+      .node .meta {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11px;
+        color: var(--muted);
+        min-width: 0;
+        flex-wrap: wrap;
+      }
+      .node .what {
+        color: var(--muted);
+      }
+      .node.failed {
+        background: var(--danger-bg);
+      }
+      .node.offleaf .label {
+        color: var(--faint);
+      }
+      .node.whole .label {
+        color: var(--text);
+        font-weight: 600;
+      }
+      .strongish {
+        font-weight: 600;
+      }
+      .right.sm {
+        min-width: 104px;
+      }
+      .right.sm .meter {
+        width: 104px;
+        height: 2px;
+      }
+      .right.sm .big {
+        font-size: var(--fs-s);
+      }
+      .link {
+        border: 0;
+        background: none;
+        padding: 0;
+        color: var(--info);
+        cursor: pointer;
+        font-size: inherit;
+      }
+      .link:hover {
+        text-decoration: underline;
+      }
+      .info {
+        display: grid;
+        grid-template-columns: 128px minmax(0, 1fr);
+        gap: 3px 10px;
+        margin: 0 6px 8px 40px;
+        padding: 8px 10px;
+        font-size: 11.5px;
+        border-radius: var(--r-md);
+        background: var(--bg-1);
+        border: 1px solid var(--border);
+        line-height: 1.4;
+      }
+      .info dt {
+        color: var(--faint);
+      }
+      .info dd {
+        margin: 0;
+        color: var(--text);
+      }
+      .sample {
+        font-size: 10px;
+        color: var(--faint);
+        border: 1px dashed var(--border-strong);
+        border-radius: 3px;
+        padding: 0 4px;
+        font-weight: 400;
+      }
+      .badge.pr-merged {
+        color: #c084fc;
+        border-color: rgba(192, 132, 252, 0.4);
+      }
+      .badge.pr-open {
+        color: var(--success);
+        border-color: rgba(74, 222, 128, 0.35);
+      }
+      .badge.pr-none {
+        color: var(--faint);
+      }
+      .badge.dirty {
+        color: var(--warning);
+        border-color: var(--warning-border);
+      }
+      .btn.mini {
+        height: 20px;
+        padding: 0 6px;
+        font-size: 11px;
+      }
+      .infoline {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: var(--fs-s);
+        color: var(--faint);
+        padding: 8px 6px 2px;
+        border-top: 1px solid var(--border);
+        margin-top: 4px;
+      }
+      .toast {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 8px 12px 0;
+        padding: 6px 10px;
+        border-radius: var(--r-md);
+        background: var(--bg-2);
+        border: 1px solid var(--border-strong);
+        font-size: var(--fs-s);
+      }
+      .pmodal {
+        position: absolute;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.55);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 20;
+      }
+      .pbox {
+        width: min(440px, 90%);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 14px;
+        border-radius: 8px;
+        background: var(--bg-1);
+        border: 1px solid var(--border-strong);
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      }
+      .ilist {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        border: 1px solid var(--border);
+        border-radius: var(--r-md);
+      }
+      .ilist li {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 10px;
+      }
+      .ilist li + li {
+        border-top: 1px solid var(--border);
+      }
+      .input {
+        height: 28px;
+        border-radius: var(--r-sm);
+        border: 1px solid var(--border-strong);
+        background: var(--bg-base);
+        color: var(--text);
+        padding: 0 8px;
+        font: inherit;
+        font-size: var(--fs-s);
+      }
+      .srow {
+        display: flex;
+        gap: 10px;
+        font-size: var(--fs-s);
+        padding: 6px 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .why {
+        font-size: 11px;
+        color: var(--danger);
+        padding: 0 6px 6px 40px;
+      }
+      .expansion {
+        padding: 2px 0 10px 24px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .dot.pulse {
+          animation: none;
+          outline: 1.5px solid var(--c);
+          outline-offset: 1.5px;
+        }
+        .spin {
+          animation-duration: 3s;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="toolbar">
+        <div class="line">
+          <h1>Disk panel · what gets cleaned</h1>
+          <span class="tlabel">Variant</span>
+          <div class="pills" id="vtabs" role="tablist"></div>
+        </div>
+        <div class="line">
+          <span class="tlabel" style="margin-left: 0">State</span>
+          <div class="pills states" id="states"></div>
+        </div>
+        <details class="notes" id="notes">
+          <summary>How this variant works · how the numbers read</summary>
+          <div id="notesbody"></div>
+        </details>
+      </div>
+      <div class="frame" id="frame"><div class="panel" id="panel"></div></div>
+    </div>
+    <script>
+      "use strict";
+      // ───────────────────────── volume & categories (MB) ─────────────────────────
+      const VOLUME = { total: 494380, available: 71180, purgeable: 8780 };
+      const CATS = [
+        ["Apps", "Apps", "#3b82f6", 61310, "app"],
+        ["Repos", "Repos", "#9b5cf6", 23540, "repo"],
+        ["DevTools", "Developer tools & Xcode", "#60a5fa", 21300, "owner"],
+        ["Docker", "Containers & VMs", "#0ea5c6", 43400, "engine"],
+        ["Runtimes", "Runtimes", "#f97316", 15560, "manager"],
+        ["Packages", "Package managers", "#22c55e", 22010, "item"],
+        ["Homebrew", "Homebrew", "#fdba74", 7020, "item"],
+        ["DevToolData", "Developer tool data", "#93c5fd", 18470, "item"],
+        ["Models", "AI models", "#c084fc", 5240, "item"],
+        ["Cloud", "Cloud folders", "#22d3ee", 9250, "item"],
+        ["Downloads", "Downloads", "#86efac", 950, "item"],
+        ["AppleData", "Apple data", "#ef4444", 25690, "item"],
+        ["Unknown", "Unclaimed", "#737373", 46320, ""],
+        ["Purgeable", "System cache (purgeable)", "#8a8a8a", VOLUME.purgeable, ""],
+        ["System", "System", "#4a4a4a", 0, ""],
+      ].map(([key, label, color, mb, unit]) => ({ key, label, color, mb, unit }));
+      const USED = VOLUME.total - VOLUME.available;
+      CATS.find((c) => c.key === "System").mb = USED - CATS.reduce((s, c) => s + c.mb, 0);
+      const MUTED = new Set(["Unknown", "System"]);
+      const HATCH = "repeating-linear-gradient(135deg, #8a8a8a 0 2px, transparent 2px 4px)";
+      const CAT = Object.fromEntries(CATS.map((c) => [c.key, c]));
+      const EXPLAINED = {
+        Homebrew:
+          "Homebrew's downloads and old versions, sized by brew cleanup's own dry run: nothing to free right now.",
+        Unknown:
+          "Folders no driver knows yet (~/Library 21.6 GB, ~/.local 5.2 GB, ~/Workspace 4.6 GB, …). Never proposed for cleanup.",
+        Purgeable:
+          "Space macOS counts as used but frees by itself when an app needs room: APFS local snapshots (Time Machine), iCloud files it can evict and download again, and system caches. Not something this panel cleans, so it is not in “Could free”.",
+        System:
+          "macOS, its own volumes (VM, Preboot, Recovery) and what lies outside the folders looked at. Never reclaimable.",
+      };
+      const MEASURE_SECONDS = {
+        Apps: 3.4,
+        Repos: 4.2,
+        DevTools: 1.4,
+        Docker: 2.4,
+        Runtimes: 1,
+        Packages: 2,
+        Homebrew: 3,
+        DevToolData: 1.8,
+        Models: 0.8,
+        Cloud: 1.2,
+        Downloads: 0.6,
+        AppleData: 2.2,
+        Unknown: 5,
+        Purgeable: 0.3,
+        System: 0.4,
+      };
+
+      // ───────────────────────── the one item model: owners → layers → leaves ─────────────────────────
+      // Every driver's items are a tree. A leaf is one action (mb it frees, risk, tier, Safe/Destructive,
+      // its "Why & what happens"). A `whole` leaf removes its parent node entirely and so subsumes the
+      // parent's other leaves (they count once, inside it), except `keep` leaves (e.g. deleting a branch is
+      // separate from removing its worktree). An `off` leaf is listed but can't be taken (in use, newest).
+      // Owners carry depth stops (Safe | Deeper | Delete app …): each stop is a named pick of their leaves.
+      const NODES = {};
+      function mk(id, label, o = {}, children = []) {
+        const n = { id, label, children, ...o };
+        NODES[id] = n;
+        children.forEach((c) => (c.parent = n));
+        return n;
+      }
+      const leaf = (id, label, mb, o = {}) =>
+        mk(id, label, { leaf: true, mb, risk: "Low", tier: "safe", destr: false, tags: [], ...o });
+      const info = (owner, what, happens, back, why) => ({ owner, what, happens, back, why });
+      const T = {};
+
+      // App icons: none in this prototype (its apps are made up); a generic glyph for each.
+      const APP_ICONS = {};
+      const GENERIC_APP =
+        "data:image/svg+xml;utf8," +
+        encodeURIComponent(
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="3" y="3" width="26" height="26" rx="7" fill="#333" stroke="#555"/><path d="M11 22l5-11 5 11M12.8 18h6.4" stroke="#aaa" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+        );
+      // Apps: per app its caches (Default) and "Remove the whole app" (uninstall, Destructive, never preselected).
+      const APP_STOPS = [
+        { label: "Safe", hint: "Clear caches", test: (l) => l.tags.includes("caches") },
+        {
+          label: "Deeper",
+          hint: "Also offline copies and old versions (they come back on their own)",
+          test: (l) => ["caches", "offline", "old"].some((t) => l.tags.includes(t)),
+        },
+        {
+          label: "Delete app",
+          hint: "Uninstall: the bundle and all its data · Destructive",
+          destr: true,
+          test: (l) => l.whole,
+        },
+      ];
+      function app(id, name, vendor, o) {
+        const kids = [];
+        if (o.whole)
+          kids.push(
+            leaf(`${id}-whole`, "Remove the whole app", o.whole, {
+              whole: true,
+              risk: "High",
+              tier: "deeper",
+              destr: true,
+              act: `Uninstall: ${name}.app and everything it keeps in ~/Library`,
+              info: info(
+                `${name} · ${vendor}`,
+                `${name}.app in /Applications and its data, preferences, caches and containers in ~/Library.`,
+                `Quits ${name} and moves all of it to the Trash. Sign-ins, local data and settings go with it.`,
+                `Reinstall from ${vendor}; local data only from the Trash or a backup.`,
+                o.idle ? `Not opened ${o.idle}.` : "Offered for every app; never preselected.",
+              ),
+            }),
+          );
+        if (o.caches)
+          kids.push(
+            leaf(`${id}-caches`, "Clear caches", o.caches, {
+              tags: ["caches"],
+              act: "Trash its caches; sign-in and settings stay",
+              info: info(
+                `${name} · ${vendor}`,
+                `What ${name} rebuilds by itself: HTTP, code and GPU caches (~/Library/Caches, Application Support/…/Cache).`,
+                `Moves them to the Trash. ${name} keeps your sign-in and settings; its next launch is a little slower.`,
+                "Rebuilt automatically as you use the app.",
+                "Caches over 100 MB are always offered.",
+              ),
+            }),
+          );
+        if (o.offline)
+          kids.push(
+            leaf(`${id}-offline`, "Clear offline copies", o.offline, {
+              risk: "Medium",
+              tier: "offered",
+              tags: ["offline"],
+              act: "Trash pages and files kept for offline use",
+              info: info(
+                `${name} · ${vendor}`,
+                "Pages, files and media downloaded so they open without a network.",
+                "Moves the offline store to the Trash; nothing in your account changes.",
+                "Downloaded again when you open them (needs a network).",
+                "Over 200 MB and the app syncs from the cloud.",
+              ),
+            }),
+          );
+        if (o.old)
+          kids.push(
+            leaf(`${id}-old`, "Remove old versions", o.old, {
+              risk: "Medium",
+              tier: "offered",
+              tags: ["old"],
+              act: "Trash previous versions the updater kept",
+              info: info(
+                `${name} · ${vendor}`,
+                "Previous app versions the updater keeps for rollback.",
+                "Moves them to the Trash; the current version is untouched.",
+                `Download an older version from ${vendor} if ever needed.`,
+                "Older than the installed version.",
+              ),
+            }),
+          );
+        return mk(
+          id,
+          name,
+          {
+            owner: true,
+            app: true,
+            icon: APP_ICONS[id] || GENERIC_APP,
+            stops: APP_STOPS,
+            sub: `${vendor}${o.idle ? ` · not opened ${o.idle}` : ""}`,
+          },
+          kids,
+        );
+      }
+      function leftovers(id, name, mb, risk) {
+        return mk(
+          id,
+          `${name} (not installed)`,
+          {
+            owner: true,
+            app: true,
+            icon: GENERIC_APP,
+            sub: "Uninstalled · leftovers in ~/Library",
+          },
+          [
+            leaf(`${id}-left`, "Remove leftovers", mb, {
+              risk,
+              tier: "offered",
+              destr: true,
+              tags: ["leftovers"],
+              act: "Trash what the uninstalled app left behind",
+              info: info(
+                `${name} · no longer installed`,
+                "Preferences, containers and data an uninstalled app left in ~/Library.",
+                "Moves them to the Trash.",
+                "Only from the Trash; reinstalling starts fresh.",
+                "The app is not in /Applications anymore.",
+              ),
+            }),
+          ],
+        );
+      }
+      T.Apps = [
+        app("tunebox", "Tunebox", "Tunebox AB", { caches: 4860, whole: 7200 }),
+        app("webfront", "Webfront", "Webfront Inc.", { caches: 3480, offline: 240, whole: 5900 }),
+        app("notewell", "Notewell", "Notewell Labs", { caches: 1530, offline: 1670, whole: 4600 }),
+        app("paintbox", "Paintbox", "Paintbox", { caches: 1770, old: 430, whole: 3000 }),
+        app("huddle", "Huddle", "Huddle", { caches: 620, whole: 2300 }),
+        app("mailwise", "Mailwise", "Mailwise", { caches: 1340, whole: 2200 }),
+        app("askbot", "Askbot", "Askbot Inc.", { caches: 1670, whole: 2100 }),
+        app("drift", "Drift", "drift-browser.example", { caches: 1140, whole: 1600 }),
+        app("opencode-app", "OpenCode", "SST", { caches: 700, offline: 210, whole: 1600 }),
+        app("chatter", "Chatter", "Chatter", { caches: 410, whole: 1300 }),
+        leftovers("focusly", "Focusly", 1120, "High"),
+        leftovers("dictate", "Dictate", 610, "Medium"),
+        app("mousehelper", "MouseHelper", "Peripherals Inc.", { whole: 320, idle: "for 9 months" }),
+      ];
+
+      // Repos: Repo → Worktree (the main checkout is one) → Dependencies / Build cache / Ignored files;
+      // branches without a worktree under the repo. Removing a worktree subsumes its deps & build cache.
+      const deps = (id, repo, tool, mb, why) =>
+        leaf(id, `node_modules (${tool})`, mb, {
+          tier: "offered",
+          tags: ["deps"],
+          act: `Trash installed packages · ${tool} install brings them back`,
+          info: info(
+            `${tool} · ${repo}`,
+            `Packages ${tool} installed for this checkout (node_modules).`,
+            "Moves node_modules to the Trash.",
+            `${tool} install (from its store or cache, mostly offline).`,
+            why,
+          ),
+        });
+      const build = (id, repo, what, tool, mb) =>
+        leaf(id, what, mb, {
+          tags: ["build"],
+          act: `Trash build output · ${tool} regenerates it`,
+          info: info(
+            `${tool} · ${repo}`,
+            `Build output (${what}).`,
+            "Moves it to the Trash.",
+            `Regenerated by the next ${tool} build or dev run.`,
+            "Build output is always regenerable.",
+          ),
+        });
+      const branch = (id, name, where, o) =>
+        leaf(id, name, 0, {
+          branch: { where, pr: o.pr || null },
+          verb: `Delete ${where === "both" ? "" : where === "remote" ? "remote " : "local "}branch ${name}`,
+          keep: where !== "local",
+          risk: o.merged ? "Low" : "High",
+          tier: "offered",
+          destr: !o.merged,
+          sample: true,
+          tags: ["branch", ...(o.merged ? ["merged"] : [])],
+          info: info(
+            `git · ${o.repo}`,
+            `${where === "remote" ? "Remote branch origin/" : where === "both" ? "Branch (local and origin/) " : "Local branch "}${name}${o.note ? ` · ${o.note}` : ""}.`,
+            where === "local"
+              ? `git branch -${o.merged ? "d" : "D"} ${name}`
+              : where === "remote"
+                ? `git push origin --delete ${name}`
+                : `git branch -d ${name} and git push origin --delete ${name}. Removing its worktree is a separate choice.`,
+            o.merged
+              ? `Its commits are in main (PR #${o.pr.n}); restore the branch from the PR page.`
+              : o.pr
+                ? `PR #${o.pr.n} was closed without merging; reopen it on GitHub only if the branch is still on origin. Local-only commits are lost.`
+                : "Unpushed commits are lost for good.",
+            o.merged
+              ? "Merged into main."
+              : o.pr
+                ? "Its PR was closed without merging."
+                : "Idle and never pushed: listed so you can decide.",
+          ),
+        });
+      const pr = (state, n) => ({ state, n });
+      function worktree(id, repo, name, o, kids) {
+        const all = [];
+        if (o.whole)
+          all.push(
+            leaf(`${id}-rm`, "Remove worktree", o.whole, {
+              whole: true,
+              risk: o.dirty ? "High" : "Medium",
+              tier: "offered",
+              destr: !!o.dirty,
+              tags: ["worktree", ...(o.pr && o.pr.state === "merged" ? ["merged"] : [])],
+              act: `git worktree remove: the folder with its node_modules & build cache; the branch stays${o.dirty ? ` · ${o.dirty} uncommitted lost` : ""}`,
+              info: info(
+                `git · ${repo}`,
+                `Linked worktree ~/Workspace/${repo}-wt/${name.replace("/", "-")} on branch ${name}.`,
+                `git worktree remove --force: the folder goes, its node_modules and build cache with it. The branch stays (delete it separately).${o.dirty ? ` ${o.dirty} uncommitted files are lost.` : ""}`,
+                `git worktree add ../${repo}-wt ${name}${o.dirty ? "; uncommitted changes only from the Trash." : "."}`,
+                o.pr && o.pr.state === "merged"
+                  ? `Its PR #${o.pr.n} was merged ${o.mergedAgo}.`
+                  : "Clean and pushed; offered, never preselected.",
+              ),
+            }),
+          );
+        return mk(
+          id,
+          name,
+          {
+            layer: true,
+            worktree: true,
+            main: !!o.main,
+            pr: o.pr,
+            dirty: o.dirty || 0,
+            sub: o.main
+              ? `~/Workspace/${repo}`
+              : `~/Workspace/${repo}-wt/${name.replace("/", "-")}`,
+          },
+          all.concat(kids),
+        );
+      }
+      const layer = (id, label, sub, kids) => mk(id, label, { layer: true, sub }, kids);
+      const REPO_STOPS = (idle) => [
+        {
+          label: "Safe",
+          hint: idle ? "Build caches and dependencies (the repo is idle)" : "Build caches",
+          test: (l) => l.tags.includes("build") || (idle && l.tags.includes("deps")),
+        },
+        {
+          label: "Merged & idle",
+          hint: "Also merged branches and their worktrees",
+          test: (l) =>
+            l.tags.includes("build") ||
+            (idle && l.tags.includes("deps")) ||
+            l.tags.includes("merged"),
+        },
+        {
+          label: "Remove repo",
+          hint: "Trash the whole repository · Destructive",
+          destr: true,
+          test: (l) => l.tags.includes("repo"),
+        },
+      ];
+      function repo(id, name, o, kids) {
+        const whole = leaf(`${id}-rm`, "Remove the whole repository", o.whole, {
+          whole: true,
+          risk: "High",
+          tier: "deeper",
+          destr: true,
+          tags: ["repo"],
+          act: "Trash the folder, .git included · remote branches stay on GitHub",
+          info: info(
+            `git · ${name}`,
+            `~/Workspace/${name} with every worktree, local branch and its .git.`,
+            "Moves the whole folder (and linked worktrees) to the Trash.",
+            `git clone from origin${o.unpushed ? "; unpushed branches only from the Trash" : ""}.`,
+            o.idle
+              ? `Idle ${o.idle}${o.allMerged ? ", everything pushed and merged" : ""}.`
+              : "Offered for every repo; never preselected.",
+          ),
+        });
+        return mk(id, name, { owner: true, sub: o.sub, stops: REPO_STOPS(!!o.idle) }, [
+          whole,
+          ...kids,
+        ]);
+      }
+      T.Repos = [
+        repo(
+          "dayone",
+          "day-one",
+          {
+            whole: 3740,
+            idle: "41 days",
+            unpushed: true,
+            sub: "Idle 41 days · 1 worktree · 4 branches without a worktree",
+          },
+          [
+            worktree("dayone-main", "day-one", "main", { main: true, pr: pr("none") }, [
+              layer("dayone-main-deps", "Dependencies", "Reinstalled by pnpm install", [
+                deps("dayone-deps", "day-one", "pnpm", 3010, "Repo idle 41 days."),
+              ]),
+              layer("dayone-main-build", "Build cache", "Regenerated by the next build", [
+                build("dayone-next", "day-one", ".next", "Next.js", 420),
+              ]),
+            ]),
+            layer("dayone-branches", "Branches without a worktree", "Local and on origin", [
+              branch("dayone-b1", "feat/onboarding-v2", "local", {
+                merged: true,
+                pr: pr("merged", 18),
+                repo: "day-one",
+              }),
+              branch("dayone-b2", "feat/onboarding-v2", "remote", {
+                merged: true,
+                pr: pr("merged", 18),
+                repo: "day-one",
+              }),
+              branch("dayone-b3", "spike/charts", "local", {
+                merged: false,
+                note: "4 unpushed commits",
+                repo: "day-one",
+              }),
+              branch("dayone-b4", "feat/old-export", "both", {
+                merged: false,
+                pr: pr("closed", 12),
+                repo: "day-one",
+              }),
+            ]),
+          ],
+        ),
+        repo("artb", "artboard", { whole: 4310, sub: "Active · 3 worktrees" }, [
+          worktree("artb-main", "artboard", "main", { main: true, pr: pr("none") }, [
+            layer("artb-main-deps", "Dependencies", "Reinstalled by pnpm install", [
+              deps(
+                "artb-deps",
+                "artboard",
+                "pnpm",
+                1270,
+                "Offered for every checkout; never preselected unless idle.",
+              ),
+            ]),
+            layer("artb-main-build", "Build cache", "Regenerated by the next build", [
+              build("artb-next", "artboard", ".next", "Next.js", 390),
+            ]),
+          ]),
+          worktree(
+            "artb-gallery",
+            "artboard",
+            "feat/gallery",
+            { whole: 1680, pr: pr("merged", 42), dirty: 3, mergedAgo: "12 days ago" },
+            [
+              layer("artb-gallery-deps", "Dependencies", "Reinstalled by pnpm install", [
+                deps("artb-gallery-nm", "artboard", "pnpm", 1100, "Its PR #42 is merged."),
+              ]),
+              layer("artb-gallery-build", "Build cache", "Regenerated by the next build", [
+                build("artb-gallery-next", "artboard", ".next", "Next.js", 240),
+              ]),
+              branch("artb-gallery-br", "feat/gallery", "both", {
+                merged: true,
+                pr: pr("merged", 42),
+                repo: "artboard",
+              }),
+            ],
+          ),
+          worktree("artb-typo", "artboard", "fix/typo", { whole: 520, pr: pr("open", 45) }, [
+            layer("artb-typo-deps", "Dependencies", "Reinstalled by pnpm install", [
+              deps("artb-typo-nm", "artboard", "pnpm", 380, "Offered for every worktree."),
+            ]),
+            layer("artb-typo-build", "Build cache", "Regenerated by the next build", [
+              build("artb-typo-next", "artboard", ".next", "Next.js", 60),
+            ]),
+          ]),
+        ]),
+        repo(
+          "writing",
+          "writing",
+          {
+            whole: 1880,
+            idle: "33 days",
+            unpushed: true,
+            sub: "Idle 33 days · 1 branch without a worktree",
+          },
+          [
+            worktree("writing-main", "writing", "main", { main: true, pr: pr("none") }, [
+              layer("writing-main-deps", "Dependencies", "Reinstalled by npm install", [
+                deps("writing-deps", "writing", "npm", 980, "Repo idle 33 days."),
+              ]),
+              layer("writing-main-build", "Build cache", "Regenerated by the next build", [
+                build("writing-dist", "writing", "dist", "Vite", 780),
+              ]),
+            ]),
+            layer("writing-branches", "Branches without a worktree", "Local", [
+              branch("writing-b1", "draft/chapter-3", "local", {
+                merged: false,
+                note: "never pushed",
+                repo: "writing",
+              }),
+            ]),
+          ],
+        ),
+        repo("guitar", "guitar", { whole: 2010, sub: "Active · 2 worktrees" }, [
+          worktree("guitar-main", "guitar", "main", { main: true, pr: pr("none") }, [
+            layer("guitar-main-deps", "Dependencies", "Reinstalled by bun install", [
+              deps("guitar-deps", "guitar", "bun", 410, "Offered for every checkout."),
+            ]),
+            layer("guitar-main-build", "Build cache", "Regenerated by the next build", [
+              build("guitar-dist", "guitar", "dist, .next", "Next.js", 850),
+            ]),
+          ]),
+          worktree("guitar-tuner", "guitar", "feat/tuner", { whole: 660, pr: pr("draft", 7) }, [
+            layer("guitar-tuner-deps", "Dependencies", "Reinstalled by bun install", [
+              deps("guitar-tuner-nm", "guitar", "bun", 520, "Offered for every worktree."),
+            ]),
+            layer("guitar-tuner-build", "Build cache", "Regenerated by the next build", [
+              build("guitar-tuner-dist", "guitar", "dist", "Next.js", 90),
+            ]),
+          ]),
+        ]),
+        repo(
+          "alfred",
+          "alfred",
+          { whole: 1020, sub: "Active · ignored files that are not build output" },
+          [
+            worktree("alfred-main", "alfred", "main", { main: true, pr: pr("none") }, [
+              layer("alfred-main-ign", "Ignored files", "Git-ignored, not a known build folder", [
+                leaf("alfred-ign", "data/, .cache-local/", 710, {
+                  risk: "High",
+                  tier: "offered",
+                  destr: true,
+                  tags: ["ignored"],
+                  act: "Trash folders git ignores · not known to be regenerable",
+                  info: info(
+                    "git · alfred",
+                    "Two folders .gitignore lists that are not known build or dependency folders.",
+                    "Moves them to the Trash.",
+                    "Only from the Trash: nothing is known to recreate them.",
+                    "Over 500 MB and ignored by git; never preselected.",
+                  ),
+                }),
+              ]),
+            ]),
+          ],
+        ),
+        repo(
+          "recruitment",
+          "recruitment",
+          {
+            whole: 610,
+            idle: "8 months",
+            allMerged: true,
+            sub: "Idle 8 months · everything pushed and merged",
+          },
+          [
+            worktree("recr-main", "recruitment", "main", { main: true, pr: pr("none") }, [
+              layer("recr-main-deps", "Dependencies", "Reinstalled by yarn install", [
+                deps("recr-deps", "recruitment", "yarn", 280, "Repo idle 8 months."),
+              ]),
+              layer("recr-main-build", "Build cache", "Regenerated by the next build", [
+                build("recr-dist", "recruitment", "dist", "webpack", 40),
+              ]),
+            ]),
+          ],
+        ),
+      ];
+
+      // Xcode & developer tools: every leaf says who owns it.
+      const xc = (what, happens, back, why) => info("Xcode 16.2 · Apple", what, happens, back, why);
+      const sim = (id, name, mb) =>
+        leaf(id, name, mb, {
+          risk: "High",
+          tier: "offered",
+          destr: true,
+          blocker: true,
+          sample: true,
+          tags: ["simulator"],
+          act: "xcrun simctl delete · the device and its apps' data",
+          info: xc(
+            "A simulated device with the apps you installed on it and their data.",
+            "xcrun simctl delete <udid>: the device and its app data are deleted.",
+            "Create a new one in Xcode › Window › Devices and Simulators; app data is not recoverable.",
+            "Not booted for 5 months.",
+          ),
+        });
+      const tc = (id, name, mb, why) =>
+        leaf(id, name, mb, {
+          tier: "offered",
+          sample: true,
+          tags: ["toolchain"],
+          act: "Trash the .xctoolchain bundle · Xcode keeps its built-in toolchain",
+          info: info(
+            "swift.org · installed by you from swift.org, not part of Xcode",
+            `A complete Swift compiler and SDK bundle in ~/Library/Developer/Toolchains/${name}.xctoolchain.`,
+            "Moves the bundle to the Trash. Xcode keeps working with its built-in toolchain (Swift 6.0); only builds that pick this toolchain (Xcode › Toolchains, or TOOLCHAINS=) stop working.",
+            "Download the same release again from swift.org/install.",
+            why,
+          ),
+        });
+      T.DevTools = [
+        mk(
+          "xcode",
+          "Xcode",
+          {
+            owner: true,
+            sub: "Xcode 16.2 · Apple · needs Xcode closed",
+            icon: APP_ICONS.xcode,
+            stops: [
+              {
+                label: "Safe",
+                hint: "DerivedData: rebuilt on next build",
+                test: (l) => l.tier === "safe" && !l.destr,
+              },
+              {
+                label: "All unused",
+                hint: "Also simulators, runtimes and device support",
+                test: (l) => !l.whole,
+              },
+            ],
+          },
+          [
+            leaf("xcode-dd", "DerivedData", 1240, {
+              blocker: true,
+              tags: ["build"],
+              act: "Trash build products & indexes · rebuilt on next build",
+              info: xc(
+                "Build products and indexes Xcode keeps for every project (~/Library/Developer/Xcode/DerivedData).",
+                "Moves its contents to the Trash.",
+                "Rebuilt on the next build; the first one is slower.",
+                "Always regenerable.",
+              ),
+            }),
+            layer("xcode-sims", "Simulators", "Devices you created; each holds its apps' data", [
+              sim("sim-iphone", "iPhone 15 Pro · iOS 17.5", 2100),
+              sim("sim-ipad", "iPad Air · iOS 17.5", 1800),
+              sim("sim-watch", "Apple Watch Series 9 · watchOS 10.5", 1100),
+            ]),
+            layer("xcode-rt", "Simulator runtimes", "System images simulators boot from", [
+              leaf("rt-ios175", "iOS 17.5 runtime", 6100, {
+                tier: "offered",
+                blocker: true,
+                sample: true,
+                risk: "Medium",
+                tags: ["runtime"],
+                act: "xcrun simctl runtime delete · devices on it become unavailable",
+                info: xc(
+                  "The iOS 17.5 system image simulators boot from.",
+                  "xcrun simctl runtime delete 17.5: removes the image; devices on it become unavailable.",
+                  "Xcode › Settings › Components › Get (about 6 GB download).",
+                  "Older than the iOS 18.2 runtime your devices use.",
+                ),
+              }),
+            ]),
+            leaf("xcode-ds", "iOS DeviceSupport · iOS 16.7, 17.4", 1850, {
+              tier: "offered",
+              risk: "Medium",
+              blocker: true,
+              sample: true,
+              tags: ["devicesupport"],
+              act: "Trash debug symbols copied from devices",
+              info: xc(
+                "Debug symbols Xcode copied from iPhones you connected (iOS 16.7, 17.4).",
+                "Moves them to the Trash.",
+                "Copied again when a device with that iOS connects.",
+                "Those iOS versions have not connected for 6 months.",
+              ),
+            }),
+          ],
+        ),
+        mk(
+          "toolchains",
+          "Swift toolchains",
+          {
+            owner: true,
+            sub: "swift.org · installed separately, not part of Xcode",
+            stops: [{ label: "Older than the newest", test: (l) => l.tags.includes("toolchain") }],
+          },
+          [
+            tc(
+              "tc-592",
+              "swift-5.9.2-RELEASE",
+              1700,
+              "Older than the newest installed (6.0.3); not used for 90+ days.",
+            ),
+            tc(
+              "tc-5101",
+              "swift-5.10.1-RELEASE",
+              1750,
+              "Older than the newest installed (6.0.3); not used for 90+ days.",
+            ),
+            tc(
+              "tc-snap",
+              "swift-DEVELOPMENT-SNAPSHOT-2024-06-13",
+              1770,
+              "A development snapshot older than the newest release.",
+            ),
+            leaf("tc-603", "swift-6.0.3-RELEASE", 1810, {
+              off: "newest · kept",
+              sample: true,
+              act: "The newest toolchain is never offered",
+            }),
+          ],
+        ),
+      ];
+
+      // Containers & VMs: Engine → context/profile → Images / Containers / Volumes / Build cache.
+      const ENGINE_STOPS = [
+        {
+          label: "Safe",
+          hint: "Dangling images and build cache",
+          test: (l) => l.tags.includes("dangling") || l.tags.includes("buildcache"),
+        },
+        {
+          label: "All unused",
+          hint: "Also unused images and stopped containers (volumes stay your own pick)",
+          test: (l) =>
+            ["dangling", "buildcache", "unused", "stopped"].some((t) => l.tags.includes(t)),
+        },
+        {
+          label: "Delete VM",
+          hint: "Delete the whole VM disk · Destructive",
+          destr: true,
+          test: (l) => l.tags.includes("vm"),
+        },
+      ];
+      const dk = (eng, what, happens, back, why) => info(eng, what, happens, back, why);
+      const img = (id, eng, tag, mb, o) =>
+        leaf(id, tag, mb, {
+          tier: "offered",
+          sample: true,
+          off: o.inUse ? `in use by ${o.inUse}` : undefined,
+          tags: [o.dangling ? "dangling" : "unused"],
+          act: o.inUse
+            ? "Image · a running container uses it"
+            : `Image · last used ${o.last} · no container uses it`,
+          info: dk(
+            eng,
+            o.dangling
+              ? "Image layers no tag points to, left behind by rebuilds."
+              : `Image ${tag}; no container uses it; last used ${o.last}.`,
+            o.dangling
+              ? "docker image prune: removes them inside the VM."
+              : `docker image rm ${tag}`,
+            "Pulled or rebuilt again when needed.",
+            o.dangling
+              ? "Dangling: nothing refers to them."
+              : `Not used for ${(o.last || "").replace(" ago", "")}.`,
+          ),
+        });
+      const vol = (id, eng, name, mb, usedBy, running) =>
+        leaf(id, name, mb, {
+          tier: "offered",
+          risk: "High",
+          destr: true,
+          sample: true,
+          off: running ? `used by ${usedBy} (running)` : undefined,
+          tags: ["volume"],
+          act: `Volume · used by ${usedBy}`,
+          info: dk(
+            eng,
+            `Named volume ${name}; used by ${usedBy}.`,
+            "docker volume rm: its data (for example a database) is deleted.",
+            "Not recoverable, only from your own backup.",
+            "No running container uses it.",
+          ),
+        });
+      const ctr = (id, eng, name, mb, ago) =>
+        leaf(id, name, mb, {
+          tier: "offered",
+          risk: "Medium",
+          sample: true,
+          tags: ["stopped"],
+          act: `Stopped container · exited ${ago}`,
+          info: dk(
+            eng,
+            `Stopped container ${name}, exited ${ago}.`,
+            "docker rm: the container and its writable layer go; its image and volumes stay.",
+            "docker run it again from its image (changes made inside it are lost).",
+            "Stopped for 30+ days.",
+          ),
+        });
+      const bcache = (id, eng, mb) =>
+        leaf(id, "Build cache", mb, {
+          tier: "offered",
+          tags: ["buildcache"],
+          act: "docker builder prune · rebuilt on next build",
+          info: dk(
+            eng,
+            "BuildKit's cache of build steps.",
+            "docker builder prune: removes it inside the VM.",
+            "Rebuilt by the next docker build (slower once).",
+            "Always regenerable.",
+          ),
+        });
+      const vmWhole = (id, label, eng, mb, how) =>
+        leaf(id, label, mb, {
+          whole: true,
+          risk: "High",
+          tier: "deeper",
+          destr: true,
+          tags: ["vm"],
+          act: `${how} · every image, container and volume`,
+          info: dk(
+            eng,
+            "The Linux VM disk holding every image, container, volume and build cache.",
+            `${how}: the disk is deleted and the engine starts empty.`,
+            "Pull and rebuild images; volumes are lost.",
+            "The deepest option; never preselected.",
+          ),
+        });
+      const DD = "Docker Desktop 4.36 · Docker Inc.";
+      T.Docker = [
+        mk(
+          "docker",
+          "Docker Desktop",
+          {
+            owner: true,
+            icon: APP_ICONS.docker,
+            sub: "Docker Desktop 4.36 · VM disk 39.6 GB",
+            stops: ENGINE_STOPS,
+          },
+          [
+            vmWhole(
+              "dd-vm",
+              "Delete the whole VM disk",
+              DD,
+              39600,
+              "Troubleshoot › Clean / Purge data",
+            ),
+            layer("dd-ctx", "context desktop-linux", "The engine's one context", [
+              layer("dd-img", "Images", "Each with tag, last use and whether a container uses it", [
+                img("dd-dangling", DD, "<none>:<none> × 6 (dangling)", 1140, {
+                  dangling: true,
+                  last: "—",
+                }),
+                img("dd-devc", DD, "mcr.microsoft.com/devcontainers/typescript-node:20", 2100, {
+                  last: "2 months ago",
+                }),
+                img("dd-web", DD, "day-one/web:2024-09-12", 1240, { last: "3 months ago" }),
+                img("dd-py", DD, "python:3.11-slim", 150, { last: "5 weeks ago" }),
+                img("dd-pg", DD, "postgres:15", 420, { inUse: "day-one-db" }),
+                img("dd-node", DD, "node:20-alpine", 180, { inUse: "artb-api" }),
+              ]),
+              layer("dd-ctr", "Containers (stopped)", "Running ones are never listed", [
+                ctr("dd-c1", DD, "cache-old", 40, "7 weeks ago"),
+                ctr("dd-c2", DD, "pg-test", 15, "2 months ago"),
+              ]),
+              layer("dd-vol", "Volumes", "Data containers keep · Destructive", [
+                vol("dd-v1", DD, "pgdata_old", 2300, "nothing"),
+                vol("dd-v2", DD, "day-one_pgdata", 640, "pg-test (stopped)"),
+                vol("dd-v3", DD, "redis_data", 30, "redis-dev", true),
+              ]),
+              bcache("dd-build", DD, 2340),
+            ]),
+          ],
+        ),
+        mk(
+          "colima",
+          "Colima",
+          {
+            owner: true,
+            sample: true,
+            sub: "Colima 0.8 · profile default · VM disk 2.8 GB",
+            stops: ENGINE_STOPS,
+          },
+          [
+            vmWhole(
+              "co-vm",
+              "Delete the profile (colima delete)",
+              "Colima 0.8 · open source",
+              2800,
+              "colima delete",
+            ),
+            layer("co-prof", "profile default", "docker runtime · 2 CPU · 4 GB", [
+              layer("co-img", "Images", "Each with tag, last use and whether a container uses it", [
+                img("co-dangling", "Colima · default", "<none>:<none> × 2 (dangling)", 210, {
+                  dangling: true,
+                  last: "—",
+                }),
+                img("co-go", "Colima · default", "golang:1.22", 820, { last: "4 months ago" }),
+              ]),
+              bcache("co-build", "Colima · default", 310),
+            ]),
+          ],
+        ),
+      ];
+
+      // The other drivers: the same component, mostly owners with a few leaves.
+      const simple = (id, label, mb, o) => leaf(id, label, mb, { tier: "safe", ...o });
+      T.Runtimes = [
+        mk("nvm", "Node (nvm)", { owner: true, sub: "nvm · default Node 22.11.0" }, [
+          simple("node18", "Node 18.20.4", 250, {
+            tier: "offered",
+            act: "nvm uninstall · not used for 4 months",
+            info: info(
+              "nvm",
+              "Node 18.20.4 in ~/.nvm/versions.",
+              "nvm uninstall 18.20.4",
+              "nvm install 18.20.4",
+              "Not used for 4 months; not the default.",
+            ),
+          }),
+          simple("node20", "Node 20.11.0", 150, {
+            tier: "offered",
+            act: "nvm uninstall · superseded by 20.18",
+            info: info(
+              "nvm",
+              "Node 20.11.0 in ~/.nvm/versions.",
+              "nvm uninstall 20.11.0",
+              "nvm install 20.11.0",
+              "A newer 20.x is installed.",
+            ),
+          }),
+          simple("node22", "Node 22.11.0", 160, {
+            off: "default · kept",
+            act: "The version in use is never offered",
+          }),
+        ]),
+        mk("pyenv", "Python (pyenv)", { owner: true, sub: "pyenv · global 3.12.7" }, [
+          simple("py311", "Python 3.11.9", 480, {
+            tier: "offered",
+            act: "pyenv uninstall · not used for 6 months",
+            info: info(
+              "pyenv",
+              "Python 3.11.9 in ~/.pyenv/versions.",
+              "pyenv uninstall 3.11.9",
+              "pyenv install 3.11.9 (compiles, ~2 min)",
+              "Not used for 6 months; not global.",
+            ),
+          }),
+          simple("py312", "Python 3.12.7", 520, {
+            off: "global · kept",
+            act: "The version in use is never offered",
+          }),
+        ]),
+        simple("rust179", "Rust 1.79 toolchain (rustup)", 360, {
+          tier: "offered",
+          act: "rustup toolchain uninstall · superseded by stable",
+          info: info(
+            "rustup",
+            "The 1.79 toolchain in ~/.rustup/toolchains.",
+            "rustup toolchain uninstall 1.79",
+            "rustup toolchain install 1.79",
+            "Superseded by stable 1.83.",
+          ),
+        }),
+      ];
+      const cache = (id, label, mb, owner, what, how, back, o = {}) =>
+        simple(id, label, mb, {
+          act: how,
+          info: info(owner, what, how, back, o.why || "Caches are always offered."),
+          ...o,
+        });
+      T.Packages = [
+        mk("pnpm", "pnpm", { owner: true, sub: "pnpm 10 · current store v10 kept" }, [
+          cache(
+            "pnpm3",
+            "Old store v3",
+            8370,
+            "pnpm",
+            "A content store from pnpm 7; nothing links to it anymore.",
+            "Trash the old store",
+            "Nothing to get back: current projects use store v10.",
+            { why: "No project links to it." },
+          ),
+          cache(
+            "pnpm4",
+            "Old store v4",
+            3830,
+            "pnpm",
+            "A content store from pnpm 8; nothing links to it anymore.",
+            "Trash the old store",
+            "Nothing to get back: current projects use store v10.",
+            { why: "No project links to it." },
+          ),
+        ]),
+        cache(
+          "uv",
+          "uv cache",
+          1260,
+          "uv · Astral",
+          "Downloaded wheels and built packages.",
+          "uv cache clean",
+          "Downloaded again by the next uv sync.",
+          { tier: "offered", risk: "Medium" },
+        ),
+        cache(
+          "cargo",
+          "Cargo registry cache",
+          920,
+          "Cargo · Rust",
+          "Downloaded crate archives.",
+          "cargo cache --autoclean",
+          "Downloaded again by the next build.",
+        ),
+        cache(
+          "bun",
+          "Bun cache",
+          780,
+          "Bun",
+          "Bun's install cache.",
+          "Trash ~/.bun/install/cache contents",
+          "Downloaded again by bun install.",
+        ),
+        cache(
+          "yarn",
+          "Yarn cache",
+          530,
+          "Yarn",
+          "Yarn's package cache.",
+          "Trash ~/.cache/yarn",
+          "Downloaded again by yarn install.",
+        ),
+        cache(
+          "corepack",
+          "Corepack cache",
+          300,
+          "Corepack · Node",
+          "Package-manager binaries Corepack downloaded.",
+          "corepack cache clean",
+          "Downloaded again on first use.",
+        ),
+        cache(
+          "playwright",
+          "Playwright · 2 old browsers",
+          300,
+          "Playwright",
+          "Chromium builds older playwright versions downloaded.",
+          "Trash the old browser builds",
+          "npx playwright install",
+        ),
+      ];
+      T.DevToolData = [
+        cache(
+          "codex",
+          "Codex · old versions",
+          4140,
+          "Codex CLI · OpenAI",
+          "Previous Codex releases kept in ~/.codex/versions.",
+          "Trash old versions",
+          "Not needed: the current version stays.",
+        ),
+        mk(
+          "oc-data",
+          "OpenCode",
+          {
+            owner: true,
+            sub: "~/.local/share/opencode",
+            stops: [
+              { label: "Safe", hint: "Old snapshots", test: (l) => l.tier === "safe" },
+              { label: "All", hint: "Also compact the database", test: () => true },
+            ],
+          },
+          [
+            cache(
+              "oc-db",
+              "Compact the database",
+              2600,
+              "OpenCode",
+              "Free pages inside OpenCode's SQLite database.",
+              "VACUUM: rewrites the file without its free pages (OpenCode must be closed)",
+              "Nothing is removed; only empty space.",
+              { tier: "offered", risk: "Medium", why: "Over 40 % of the file is free pages." },
+            ),
+            cache(
+              "oc-snap",
+              "Old snapshots",
+              370,
+              "OpenCode",
+              "File snapshots of closed sessions.",
+              "Trash snapshots of sessions closed 30+ days ago",
+              "Not recoverable; sessions themselves stay.",
+            ),
+          ],
+        ),
+        cache(
+          "vscode-ws",
+          "VS Code · orphaned workspaces",
+          140,
+          "VS Code · Microsoft",
+          "Workspace storage of folders that no longer exist.",
+          "Trash their workspaceStorage folders",
+          "Recreated if the folder comes back.",
+          { tier: "offered" },
+        ),
+      ];
+      T.Models = [
+        mk("ollama", "Ollama", { owner: true, sub: "ollama · ~/.ollama/models" }, [
+          cache(
+            "ol-llama",
+            "llama3.1:8b",
+            4660,
+            "Ollama",
+            "A local model, not used for 3 months.",
+            "ollama rm llama3.1:8b",
+            "ollama pull llama3.1:8b (4.7 GB download)",
+            { tier: "offered", sample: true, why: "Not used for 3 months." },
+          ),
+          cache(
+            "ol-qwen",
+            "qwen2.5:0.5b",
+            400,
+            "Ollama",
+            "A local model, not used for 3 months.",
+            "ollama rm qwen2.5:0.5b",
+            "ollama pull qwen2.5:0.5b",
+            { tier: "offered", sample: true, why: "Not used for 3 months." },
+          ),
+          cache(
+            "ol-nomic",
+            "nomic-embed-text",
+            170,
+            "Ollama",
+            "An embedding model, not used for 3 months.",
+            "ollama rm nomic-embed-text",
+            "ollama pull nomic-embed-text",
+            { tier: "offered", sample: true, why: "Not used for 3 months." },
+          ),
+        ]),
+      ];
+      T.Cloud = [
+        cache(
+          "onedrive",
+          "OneDrive · free up space",
+          4290,
+          "OneDrive · Microsoft",
+          "Files downloaded from OneDrive to this Mac.",
+          "Evict the local copies; the files stay in the cloud and in Finder",
+          "Downloaded again when you open them.",
+          { tier: "offered", why: "Not opened for 30+ days." },
+        ),
+      ];
+      T.Downloads = [
+        mk(
+          "dl",
+          "Downloads",
+          {
+            owner: true,
+            sub: "~/Downloads",
+            stops: [
+              { label: "Safe", hint: "Installers already opened", test: (l) => !l.destr },
+              {
+                label: "All",
+                hint: "Also files untouched for a month · Destructive",
+                destr: true,
+                test: () => true,
+              },
+            ],
+          },
+          [
+            layer(
+              "dl-inst",
+              "Installers already opened",
+              "The app they install is in /Applications",
+              [
+                cache(
+                  "dl-paintbox",
+                  "Paintbox-3.2.dmg",
+                  180,
+                  "~/Downloads",
+                  "An installer whose app is installed.",
+                  "Trash it",
+                  "Download again from the vendor.",
+                  { sample: true },
+                ),
+                cache(
+                  "dl-docker",
+                  "Docker.dmg",
+                  160,
+                  "~/Downloads",
+                  "An installer whose app is installed.",
+                  "Trash it",
+                  "Download again from the vendor.",
+                  { sample: true },
+                ),
+                cache(
+                  "dl-raycast",
+                  "Raycast.dmg",
+                  80,
+                  "~/Downloads",
+                  "An installer whose app is installed.",
+                  "Trash it",
+                  "Download again from the vendor.",
+                  { sample: true },
+                ),
+              ],
+            ),
+            cache(
+              "dl-idle",
+              "61 files untouched for a month",
+              500,
+              "~/Downloads · your own files",
+              "Files you downloaded and have not opened for 30+ days.",
+              "Trash them",
+              "Only from the Trash.",
+              {
+                tier: "offered",
+                risk: "High",
+                destr: true,
+                why: "Untouched for 30+ days; never preselected.",
+              },
+            ),
+          ],
+        ),
+      ];
+      T.AppleData = [
+        cache(
+          "messages",
+          "Messages caches",
+          2680,
+          "Messages · Apple",
+          "Previews and caches Messages rebuilds.",
+          "Trash ~/Library/Messages/Caches contents",
+          "Rebuilt by Messages; your messages and attachments stay.",
+        ),
+        cache(
+          "maccaches",
+          "macOS caches",
+          550,
+          "macOS · Apple",
+          "Caches of Apple apps and services.",
+          "Trash ~/Library/Caches/com.apple.* contents",
+          "Rebuilt by macOS.",
+        ),
+        cache(
+          "tmp",
+          "Temporary files",
+          230,
+          "macOS · Apple",
+          "Your own temporary folder.",
+          "Trash items older than 3 days",
+          "Not needed: apps recreate what they use.",
+        ),
+      ];
+      // Category pseudo-nodes: the roots of each tree.
+      const CATNODE = {};
+      for (const c of CATS)
+        CATNODE[c.key] = mk(`cat-${c.key}`, c.label, { cat: true, key: c.key }, T[c.key] || []);
+      function catOf(n) {
+        let p = n;
+        while (p && !p.cat) p = p.parent;
+        return p ? p.key : null;
+      }
+
+      // ───────────────────────── state ─────────────────────────
+      const VARIANTS = {
+        A: { name: "A · Explicit multi-select" },
+        B: { name: "B · Depth slider" },
+        C: { name: "C · Per-row depth" },
+      };
+      const PRESETS = [
+        ["before", "Before first measure"],
+        ["measuring", "Measuring"],
+        ["measured", "Measured"],
+        ["selection", "Selection made"],
+        ["confirm", "Confirm destructive ask"],
+        ["blocker", "Blocker ask (Xcode)"],
+        ["cleaning", "Cleaning"],
+        ["paused", "Paused"],
+        ["done", "Done"],
+        ["failed", "Something failed"],
+      ];
+      const S = {
+        variant: localStorage.getItem("dp-variant") || "A",
+        preset: "measured",
+        phase: "measured",
+        sel: new Set(),
+        stop: {},
+        open: new Set(),
+        info: new Set(),
+        depth: 0,
+        hover: null,
+        measured: new Set(),
+        measureT: {},
+        asks: [],
+        askIdx: 0,
+        xcodeRunning: true,
+        run: null,
+        progressOpen: false,
+        failOpen: new Set(),
+        failDocker: false,
+        ignored: new Set(["Final Cut Pro", "Logic Pro"]),
+        toast: null,
+        modal: null,
+      };
+      const sum = (xs) => xs.reduce((s, x) => s + x, 0);
+      const isMeasured = (cat) =>
+        S.phase !== "before" && (S.phase !== "measuring" || S.measured.has(cat));
+      const frozen = () =>
+        ["before", "measuring", "cleaning", "paused", "done", "asking"].includes(S.phase);
+
+      // ───────────────────────── tree model: selection, subsumption, sizes ─────────────────────────
+      const visible = (n) => !(n.app && S.ignored.has(n.label));
+      const kids = (n) => (n.children || []).filter(visible);
+      const leavesOf = (n) => (n.leaf ? [n] : kids(n).flatMap(leavesOf));
+      const allLeaves = () => CATS.flatMap((c) => leavesOf(CATNODE[c.key]));
+      const wholeOf = (n) =>
+        n.leaf ? null : kids(n).find((c) => c.leaf && c.whole && !c.off) || null;
+      function ancestors(n) {
+        const a = [];
+        for (let p = n.parent; p && !p.cat; p = p.parent) a.push(p);
+        return a;
+      }
+      // The selected whole-removal that already takes this leaf, if any (it then counts once, there).
+      function coveredIn(l, ids) {
+        if (l.keep) return null;
+        for (const p of ancestors(l)) {
+          const w = wholeOf(p);
+          if (w && w !== l && ids.has(w.id)) return w;
+        }
+        return null;
+      }
+      const coveredBy = (l) => coveredIn(l, S.sel);
+      // What a set of leaves frees: a whole removal in it takes its parts (they count once).
+      function setSize(ls) {
+        const ids = new Set(ls.map((l) => l.id));
+        return sum(ls.filter((l) => !l.off && !coveredIn(l, ids)).map((l) => l.mb));
+      }
+      // Owners: the checkbox says WHETHER an owner is in, its stop HOW DEEP; a stop ticks exactly its leaves.
+      const rootOf = (n) => {
+        let p = n;
+        while (p.parent && !p.parent.cat) p = p.parent;
+        return p;
+      };
+      const isOwner = (n) => !n.leaf && !n.cat && n.parent && n.parent.cat;
+      const ALL_STOP = [{ label: "All", test: () => true }];
+      const stopsOf = (o) => o.stops || ALL_STOP;
+      const stopLeaves = (o, i) => leavesOf(o).filter((l) => !l.off && stopsOf(o)[i].test(l));
+      const sameIds = (a, b) => a.length === b.length && a.every((l) => b.includes(l));
+      const stopUsable = (o, i) => {
+        const st = stopLeaves(o, i);
+        return st.length > 0 && !(i > 0 && sameIds(st, stopLeaves(o, i - 1)));
+      };
+      const stopOf = (o) =>
+        S.stop[o.id] ??
+        Math.max(
+          0,
+          stopsOf(o).findIndex((_, i) => stopUsable(o, i)),
+        );
+      function ownerMode(o) {
+        const chosen = leavesOf(o).filter((l) => S.sel.has(l.id));
+        if (!chosen.length) return "out";
+        return sameIds(chosen, stopLeaves(o, stopOf(o))) ? "stop" : "mixed";
+      }
+      function setStop(o, i) {
+        S.stop[o.id] = i;
+        leavesOf(o).forEach((l) => S.sel.delete(l.id));
+        stopLeaves(o, i).forEach((l) => S.sel.add(l.id));
+      }
+      // An owner's scope: its current stop, plus what was picked by hand beyond it.
+      function scopeOf(o) {
+        const st = stopLeaves(o, stopOf(o));
+        return ownerMode(o) === "mixed"
+          ? [...new Set([...st, ...leavesOf(o).filter((l) => S.sel.has(l.id) && !l.off)])]
+          : st;
+      }
+      // The whole removal in the owner's scope that takes this node, if any.
+      function inScopeWhole(n) {
+        const r = rootOf(n);
+        if (r.leaf || r === n) return null;
+        return coveredIn(n, new Set(scopeOf(r).map((l) => l.id)));
+      }
+      const eff = (l) => S.sel.has(l.id) && !l.off && !coveredBy(l);
+      const effLeaves = () => allLeaves().filter(eff);
+      const selMb = (n) =>
+        sum(
+          leavesOf(n)
+            .filter(eff)
+            .map((l) => l.mb),
+        );
+      // What a node could free at its owner's CURRENT stop (so totals move with the chosen depth).
+      function could(n) {
+        if (n.cat) return sum(kids(n).map(could));
+        if (n.leaf) return n.off ? 0 : n.mb;
+        const r = rootOf(n),
+          scope = new Set(scopeOf(r).map((l) => l.id));
+        return setSize(leavesOf(n).filter((l) => scope.has(l.id)));
+      }
+      // The most a node holds, whatever the stop (for the numbers check).
+      const fullSize = (n) =>
+        n.leaf ? (n.off ? 0 : n.mb) : wholeOf(n) ? wholeOf(n).mb : sum(kids(n).map(fullSize));
+      const couldTotal = () => sum(CATS.map((c) => could(CATNODE[c.key])));
+      const actionable = (cat) => leavesOf(CATNODE[cat]).some((l) => !l.off);
+      // Tri-state: a parent is ticked when its whole removal or all of its parts are taken.
+      function nodeState(n) {
+        if (n.cat) {
+          const st = kids(n)
+            .filter((r) => leavesOf(r).some((l) => !l.off))
+            .map(nodeState);
+          return st.length && st.every((x) => x === "true")
+            ? "true"
+            : st.some((x) => x !== "false")
+              ? "mixed"
+              : "false";
+        }
+        if (isOwner(n)) return { out: "false", stop: "true", mixed: "mixed" }[ownerMode(n)];
+        if (n.leaf) return S.sel.has(n.id) || coveredBy(n) ? "true" : "false";
+        const w = wholeOf(n);
+        if (w && S.sel.has(w.id)) return "true";
+        const parts = leavesOf(n).filter((l) => !l.off && !l.whole);
+        const on = (l) => S.sel.has(l.id) || coveredBy(l);
+        if (parts.length && parts.every(on)) return "true";
+        return leavesOf(n).some((l) => !l.off && on(l)) ? "mixed" : "false";
+      }
+      function toggleNode(n) {
+        if (n.cat) {
+          const on = nodeState(n) === "true";
+          kids(n).forEach((r) =>
+            on
+              ? leavesOf(r).forEach((l) => S.sel.delete(l.id))
+              : r.leaf
+                ? !r.off && S.sel.add(r.id)
+                : setStop(r, stopOf(r)),
+          );
+          return;
+        }
+        if (isOwner(n)) {
+          ownerMode(n) === "stop"
+            ? leavesOf(n).forEach((l) => S.sel.delete(l.id))
+            : setStop(n, stopOf(n));
+          return;
+        }
+        if (n.leaf) {
+          S.sel.has(n.id) ? S.sel.delete(n.id) : S.sel.add(n.id);
+          return;
+        }
+        const ls = leavesOf(n),
+          parts = ls.filter((l) => !l.whole && !l.off),
+          w = wholeOf(n);
+        if (nodeState(n) === "true") ls.forEach((l) => S.sel.delete(l.id));
+        else if (parts.length) parts.forEach((l) => S.sel.add(l.id));
+        else if (w) S.sel.add(w.id); // an owner whose only action is its whole removal
+      }
+      // ───────────────────────── policies (B: one depth · C: depth per row) ─────────────────────────
+      // B's global depth and C's row depth set every owner's stop: Safe = its first stop, keeping only what is
+      // safe; Safe + offered = its deepest stop that isn't a whole removal, without what removes for good; Deeper
+      // = that stop in full. A stop that deletes the app / repo / VM is never chosen by a policy.
+      const atStop = (l, k) =>
+        !l.whole &&
+        !l.off &&
+        ((l.tier === "safe" && !l.destr && k >= 1) ||
+          (l.tier === "offered" && !l.destr && k >= 2) ||
+          (l.destr && k >= 3));
+      function policyFor(roots, k) {
+        const sel = new Set(),
+          stops = {};
+        if (k === 0) return { sel, stops };
+        for (const r of roots) {
+          if (r.leaf) {
+            if (atStop(r, k)) sel.add(r.id);
+            continue;
+          }
+          const ok = stopsOf(r)
+            .map((_, i) => i)
+            .filter((i) => stopUsable(r, i) && !stopsOf(r)[i].destr);
+          if (!ok.length) continue;
+          const i = k === 1 ? ok[0] : ok[ok.length - 1];
+          stops[r.id] = i;
+          stopLeaves(r, i)
+            .filter((l) => (k === 1 ? l.tier === "safe" && !l.destr : k === 2 ? !l.destr : true))
+            .forEach((l) => sel.add(l.id));
+        }
+        return { sel, stops };
+      }
+      const allRoots = () => CATS.flatMap((c) => kids(CATNODE[c.key]));
+      const policy = (k) => policyFor(allRoots(), k);
+      const policyMb = (k) => setSize(allLeaves().filter((l) => policy(k).sel.has(l.id)));
+      const sameAs = (set, within = allLeaves()) =>
+        within.every((l) => set.has(l.id) === S.sel.has(l.id));
+      const isCustom = () => !sameAs(policy(S.depth).sel);
+      const applyPolicy = (p) => {
+        p.sel.forEach((id) => S.sel.add(id));
+        Object.assign(S.stop, p.stops);
+      };
+      const levelPolicy = (cat, level) => policyFor(kids(CATNODE[cat]), level === "Safe" ? 1 : 3);
+      function rowLevel(cat) {
+        const ls = leavesOf(CATNODE[cat]);
+        if (!ls.some((l) => S.sel.has(l.id))) return "None";
+        for (const lvl of ["Safe", "All"]) if (sameAs(levelPolicy(cat, lvl).sel, ls)) return lvl;
+        return "custom";
+      }
+      function setLevel(cat, level) {
+        leavesOf(CATNODE[cat]).forEach((l) => S.sel.delete(l.id));
+        if (level !== "None") applyPolicy(levelPolicy(cat, level));
+      }
+
+      // ───────────────────────── words ─────────────────────────
+      const gb = (mb) => (mb / 1000).toFixed(1);
+      const human = (mb) =>
+        mb >= 995 ? `${gb(mb)} GB` : mb > 0 ? `${Math.max(1, Math.round(mb))} MB` : "0 MB";
+      const plural = (n, w) =>
+        `${n} ${n === 1 ? w : w.endsWith("y") ? `${w.slice(0, -1)}ies` : `${w}s`}`;
+      const esc = (s) =>
+        String(s).replace(
+          /[&<>"]/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
+        );
+      // The one form every figure takes: "1.2 of 17.2 GB"; nothing selected reads "0 of 17.2 GB", muted.
+      function ofParts(a, b) {
+        if (b >= 995) return [a === 0 ? "0" : a < 50 ? "<0.1" : gb(a), ` of ${gb(b)} GB`];
+        return [String(Math.round(a)), ` of ${Math.round(b)} MB`];
+      }
+      const ofText = (a, b) => ofParts(a, b).join("");
+      const ICON = {
+        db: '<svg viewBox="0 0 16 16"><ellipse cx="8" cy="4" rx="5" ry="2" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M3 4v8c0 1.1 2.24 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.24 2 5 2s5-.9 5-2" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>',
+        drive:
+          '<svg viewBox="0 0 16 16"><rect x="1.5" y="3.5" width="13" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="12" cy="10.25" r=".75" fill="currentColor"/><rect x="3.5" y="5.75" width="7.5" height="2.5" rx=".75" fill="currentColor"/></svg>',
+        refresh:
+          '<svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.5h-2.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
+        chev: '<svg viewBox="0 0 16 16"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+        chevL:
+          '<svg viewBox="0 0 16 16"><path d="M10 4L6 8l4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+        chevUp:
+          '<svg viewBox="0 0 16 16"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+        check:
+          '<svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+        dash: '<svg viewBox="0 0 16 16"><path d="M4 8h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+        warn: '<svg viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M8 6.5v3M8 11.3v.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
+        excl: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 4.8v3.6M8 10.8v.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
+        pause:
+          '<svg viewBox="0 0 16 16"><rect x="4" y="3" width="2.5" height="10" rx=".75" fill="currentColor"/><rect x="9.5" y="3" width="2.5" height="10" rx=".75" fill="currentColor"/></svg>',
+        play: '<svg viewBox="0 0 16 16"><path d="M5 3.2v9.6a.6.6 0 0 0 .9.5l7.6-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5z" fill="currentColor"/></svg>',
+        stop: '<svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1" fill="currentColor"/></svg>',
+        x: '<svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
+      };
+      const ico = (n, cls = "") => `<span class="ico ${cls}">${ICON[n]}</span>`;
+
+      // ───────────────────────── header ─────────────────────────
+      const runItemsIn = (n) => {
+        const ids = new Set(leavesOf(n).map((l) => l.id));
+        return S.run ? S.run.items.filter((x) => ids.has(x.id)) : [];
+      };
+      const freedSoFar = () =>
+        S.run ? sum(S.run.items.filter((x) => x.status === "done").map((x) => x.mb)) : 0;
+      const freedIn = (n) =>
+        sum(
+          runItemsIn(n)
+            .filter((x) => x.status === "done")
+            .map((x) => x.mb),
+        );
+      const runShown = () => S.run && S.phase !== "asking";
+      function renderHead() {
+        const freed = freedSoFar(),
+          available = VOLUME.available + freed;
+        let when = "Measured 4 min ago";
+        if (S.phase === "before") when = "Not measured yet";
+        if (S.phase === "measuring") when = `Measuring · ${S.measured.size} of ${CATS.length}`;
+        if (S.phase === "done" && S.run) when = "Cleaned just now";
+        const measuring = S.phase === "measuring",
+          busy = ["cleaning", "paused", "asking"].includes(S.phase);
+        return `<header class="head">
+    <div class="line">
+      <span class="line small" title="Used ${human(USED - freed)} of ${human(VOLUME.total)} · ${human(available)} available" style="gap:4px">
+        ${ico("db", "muted")}<span class="strong num">${human(available)}</span><span class="muted">available ·</span>
+        ${ico("drive", "muted")}<span class="num muted">${human(VOLUME.total)} total</span></span>
+      <span class="grow label small muted" style="text-align:right">${when}</span>
+      <button class="btn" data-act="measure" ${measuring || busy ? "disabled" : ""}>${measuring ? '<span class="spin"></span>Measuring…' : ico("refresh") + "Measure"}</button>
+    </div>
+    ${renderBar(freed)}
+  </header>`;
+      }
+      function renderBar(freed) {
+        if (S.phase === "before")
+          return `<div class="track"><div class="seg used" style="width:${(USED / VOLUME.total) * 100}%" title="Used · ${human(USED)}"></div></div>`;
+        let shownUsed = 0;
+        const segs = CATS.filter((c) => isMeasured(c.key)).map((c) => {
+          const node = CATNODE[c.key],
+            mb = c.mb - freedIn(node);
+          shownUsed += mb;
+          const chosen = S.phase === "done" ? 0 : Math.max(0, selMb(node) - freedIn(node));
+          const hover = S.hover === null ? "" : S.hover === c.key ? "hot" : "cold";
+          const look =
+            c.key === "Purgeable" ? `--c:transparent;background:${HATCH}` : `--c:${c.color}`;
+          return `<div class="seg ${MUTED.has(c.key) ? "muted" : ""}" data-seg="${c.key}" data-hover="${hover}" style="${look};width:${(mb / VOLUME.total) * 100}%" title="${esc(c.label)} · ${human(mb)}${chosen ? ` · ${human(chosen)} selected` : ""}">${chosen ? `<div class="chosen" style="width:${(chosen / mb) * 100}%"></div>` : ""}</div>`;
+        });
+        const rest = USED - freed - shownUsed;
+        if (rest > 0)
+          segs.push(
+            `<div class="seg used" style="width:${(rest / VOLUME.total) * 100}%" title="Not measured yet · ${human(rest)}"></div>`,
+          );
+        const anySel = effLeaves().length > 0 && S.phase !== "done";
+        return `<div class="track">${segs.join("")}</div>
+    ${anySel ? `<div class="legend"><span><i style="background:repeating-linear-gradient(135deg,#ddd 0 2px,transparent 2px 4px)"></i>selected to clean</span></div>` : ""}`;
+      }
+
+      // ───────────────────────── body: depth (B), category rows ─────────────────────────
+      function renderDepth() {
+        const custom = isCustom() && S.phase !== "before";
+        const stops = ["Off", "Safe", "Safe + offered", "Deeper"];
+        const desc = [
+          "Nothing is cleaned. Pick a depth, or tick items yourself.",
+          "Caches, logs and build artifacts: rebuilt or downloaded again on use. Nothing is lost.",
+          "Adds what is offered and not lost: old runtimes and toolchains, unused images and models, dependencies of idle repos, offline copies.",
+          "Adds what removes for good: simulators, volumes, idle downloads, leftovers, unmerged branches. Each asks you to confirm. Removing a whole app, repo, worktree or VM is always your own tick.",
+        ];
+        const off = frozen();
+        return `<section class="depth">
+    <div class="line"><span class="small strong">How deep to clean</span><span class="grow"></span>
+      ${custom ? `<span class="badge custom">custom · ${effLeaves().length} items</span><button class="btn ghost" style="height:20px" data-act="depth" data-v="${S.depth}" ${off ? "disabled" : ""}>Reset to ${stops[S.depth]}</button>` : ""}
+    </div>
+    <div class="stops ${custom ? "custom" : ""}">
+      <div class="fill" style="width:${(S.depth / 3) * 75}%"></div>
+      ${stops
+        .map(
+          (
+            t,
+            i,
+          ) => `<button class="stop" data-act="depth" data-v="${i}" data-on="${i <= S.depth && S.depth > 0}" aria-pressed="${i === S.depth}" ${off ? "disabled" : ""}>
+        <span class="knob"></span><span class="t">${t}</span><span class="s">${S.phase === "before" ? "—" : i === 0 ? "0 GB" : human(policyMb(i))}</span></button>`,
+        )
+        .join("")}
+    </div>
+    <span class="small muted">${desc[S.depth]}</span>
+  </section>`;
+      }
+      function right(
+        a,
+        b,
+        { sub = "", meter = b > 0 ? a / b : 0, faint = false, ok = false, small = false } = {},
+      ) {
+        const [x, rest] = ofParts(a, b),
+          zero = a === 0;
+        return `<div class="right ${small ? "sm" : ""}">
+    <span class="big ${faint ? "faint" : zero ? "muted" : ""} ${ok ? "success" : ""}">${small && sub ? `<span class="state">${sub}</span>` : ""}<span class="${zero ? "" : "strong"}">${x}</span><span class="${zero || ok ? "" : "muted"}">${rest}</span></span>
+    <span class="meter"><span style="width:${Math.min(1, meter) * 100}%"></span></span>
+    ${sub && !small ? `<span class="sub">${sub}</span>` : ""}</div>`;
+      }
+      // The right column of any node in the run, or of its selection.
+      function nodeRight(n, small) {
+        const inside = !n.cat && !runShown() && inScopeWhole(n);
+        if (inside)
+          return `<div class="right sm" title="Taken by “${esc(inside.label)}”"><span class="big faint">${S.sel.has(inside.id) ? "included" : "—"}</span></div>`;
+        if (runShown()) {
+          const xs = runItemsIn(n);
+          if (!xs.length)
+            return right(0, could(n), {
+              sub: small ? "" : "not in this cleaning",
+              faint: true,
+              small,
+            });
+          const freed = freedIn(n),
+            total = sum(xs.map((x) => x.mb));
+          const failed = xs.filter((x) => x.status === "failed").length,
+            skipped = xs.filter((x) => x.status === "skipped").length;
+          const finished = xs.every((x) => ["done", "failed", "skipped"].includes(x.status));
+          const prog = sum(
+            xs.map(
+              (x) => x.mb * (x.status === "done" ? 1 : x.status === "removing" ? x.progress : 0),
+            ),
+          );
+          let sub = finished
+            ? `${ico("check", "success")} freed${skipped ? ` · ${skipped} skipped` : ""}`
+            : "freed";
+          if (failed)
+            sub = n.cat
+              ? `<button class="btn ghost danger mini" data-act="failopen" data-cat="${n.key}">${ico("warn")} ${failed} failed</button>`
+              : `<span class="danger">${failed} failed</span>`;
+          else if (small) sub = finished ? ico("check", "success") : "";
+          return right(freed, total, {
+            sub,
+            meter: total ? prog / total : 0,
+            ok: finished && !failed && freed > 0,
+            small,
+          });
+        }
+        const s = selMb(n);
+        return right(s, could(n), { sub: !small && s > 0 ? "selected" : "", small });
+      }
+      function rightColumn(c) {
+        const k = c.key;
+        if (!isMeasured(k)) return `<div class="right"><span class="big faint">—</span></div>`;
+        if (k === "Purgeable")
+          return `<div class="right" title="Not part of Could free"><span class="big muted">${ico("excl", "faint")} info</span><span class="sub">macOS frees on its own</span></div>`;
+        if (!actionable(k))
+          return `<div class="right"><span class="big faint">—</span><span class="sub">${k === "Homebrew" ? "nothing to free" : "never cleaned"}</span></div>`;
+        return nodeRight(CATNODE[k], false);
+      }
+      const checkbox = (state, attrs, dis) =>
+        `<button class="check" role="checkbox" aria-checked="${state}" ${attrs} ${dis ? "disabled" : ""}>${state === "true" ? ICON.check : state === "mixed" ? ICON.dash : ""}</button>`;
+      function rowLevelControl(c) {
+        const k = c.key;
+        if (!actionable(k) || S.variant !== "C") return "";
+        const lvl = rowLevel(k),
+          hasSafe = levelPolicy(k, "Safe").sel.size > 0;
+        return `<span class="seg2 ${lvl === "custom" ? "custom" : ""}">${["None", "Safe", "All"].map((l) => `<button data-act="level" data-cat="${k}" data-v="${l}" aria-pressed="${lvl === l}" ${frozen() || (l === "Safe" && !hasSafe) ? "disabled" : ""}>${l}</button>`).join("")}</span>${lvl === "custom" ? `<span class="badge custom">custom</span>` : ""}`;
+      }
+      function renderRow(c) {
+        const k = c.key,
+          open = S.open.has(`cat-${k}`),
+          node = CATNODE[k];
+        const measuringNow =
+          S.phase === "measuring" && !S.measured.has(k) && activeMeasure().includes(k);
+        const runActive =
+          S.run &&
+          S.phase === "cleaning" &&
+          runItemsIn(node).some((x) => ["verifying", "removing"].includes(x.status));
+        const dotCls =
+          !isMeasured(k) && !measuringNow ? "off" : measuringNow || runActive ? "pulse" : "";
+        const n = kids(node).length;
+        const sub = !isMeasured(k)
+          ? measuringNow
+            ? "measuring…"
+            : "—"
+          : `${human(c.mb - freedIn(node))} on disk${n && c.unit ? ` · ${plural(n, c.unit)}` : ""}`;
+        const control =
+          S.variant === "C" || !actionable(k)
+            ? `<span class="space"></span>`
+            : checkbox(nodeState(node), `data-act="check" data-id="${node.id}"`, frozen());
+        const dotStyle =
+          k === "Purgeable" ? `style="background:${HATCH};box-shadow:inset 0 0 0 1px #8a8a8a"` : "";
+        return `<div class="entry ${S.hover === k ? "hot" : ""}" data-cat="${k}" style="--c:${c.color}">
+    <div class="row">${control}
+      <button class="hit" data-act="open" data-id="${node.id}">
+        <span class="chev" data-open="${open}">${ICON.chev}</span><span class="dot ${dotCls}" ${dotStyle}></span>
+        <span class="main"><span class="label">${esc(c.label)}</span><span class="small faint label">${sub}</span></span></button>
+      <div class="end">${rowLevelControl(c)}${rightColumn(c)}</div>
+    </div>
+    ${open ? renderExpansion(c) : ""}
+  </div>`;
+      }
+      function renderExpansion(c) {
+        const k = c.key;
+        if (!actionable(k) && !T[k])
+          return `<div class="expansion"><div class="explain">${EXPLAINED[k] || ""}</div></div>`;
+        if (!isMeasured(k))
+          return `<div class="expansion"><div class="explain">Not measured yet.</div></div>`;
+        const apps =
+          k === "Apps"
+            ? `<div class="infoline">${ico("excl", "faint")} ${plural(S.ignored.size, "app")} ignored · <button class="link" data-act="modal" data-v="ignore">Edit ignore list</button> · <button class="link" data-act="modal" data-v="settings">Cleanup settings</button></div>`
+            : "";
+        return `<div class="expansion"><ul class="tree roots">${kids(CATNODE[k])
+          .map((n) => renderNode(n))
+          .join("")}</ul>${apps}</div>`;
+      }
+
+      // ───────────────────────── the one node component (owner · layer · leaf) ─────────────────────────
+      // One line per row: [chevron] [checkbox] [icon] title [risk] [?] … [depth] [x of y]. Whole removals
+      // (Delete app, Remove repo, Delete VM, Remove worktree) have no row of their own: an owner's stop or a
+      // worktree's own segment drives them, and what they take shows "included".
+      const runEntry = (l) => (runShown() ? S.run.items.find((x) => x.id === l.id) : null);
+      const OCT = {
+        branch:
+          '<svg class="oct" viewBox="0 0 16 16"><path fill="currentColor" d="M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.493 2.493 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z"/></svg>',
+        open: '<svg class="oct" viewBox="0 0 16 16"><path fill="currentColor" d="M1.5 3.25a2.25 2.25 0 1 1 3 2.122v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.25 2.25 0 0 1 1.5 3.25Zm5.677-.177L9.573.677A.25.25 0 0 1 10 .854V2.5h1A2.5 2.5 0 0 1 13.5 5v5.628a2.251 2.251 0 1 1-1.5 0V5a1 1 0 0 0-1-1h-1v1.646a.25.25 0 0 1-.427.177L7.177 3.427a.25.25 0 0 1 0-.354ZM3.75 2.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm0 9.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm8.25.75a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Z"/></svg>',
+        merged:
+          '<svg class="oct" viewBox="0 0 16 16"><path fill="currentColor" d="M5.45 5.154A4.25 4.25 0 0 0 9.25 7.5h1.378a2.251 2.251 0 1 1 0 1.5H9.25A5.734 5.734 0 0 1 5 7.123v3.505a2.25 2.25 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.95-.218ZM4.25 13.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Zm8.5-4.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5ZM5 3.25a.75.75 0 1 0 0 .005V3.25Z"/></svg>',
+        closed:
+          '<svg class="oct" viewBox="0 0 16 16"><path fill="currentColor" d="M3.25 1A2.25 2.25 0 0 1 4 5.372v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.251 2.251 0 0 1 3.25 1Zm9.5 5.5a.75.75 0 0 1 .75.75v3.378a2.251 2.251 0 1 1-1.5 0V7.25a.75.75 0 0 1 .75-.75Zm-2.03-5.273a.75.75 0 0 1 1.06 0l.97.97.97-.97a.748.748 0 0 1 1.265.332.75.75 0 0 1-.205.729l-.97.97.97.97a.751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018l-.97-.97-.97.97a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l.97-.97-.97-.97a.75.75 0 0 1 0-1.06ZM2.5 12.25a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0ZM3.25 3.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Zm9.5 7.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z"/></svg>',
+        draft:
+          '<svg class="oct" viewBox="0 0 16 16"><path fill="currentColor" d="M3.25 1A2.25 2.25 0 0 1 4 5.372v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.251 2.251 0 0 1 3.25 1Zm9.5 14a2.25 2.25 0 1 1 0-4.5 2.25 2.25 0 0 1 0 4.5ZM2.5 3.25a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0ZM3.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm9.5 0a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM14 7.5a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0Zm0-4.25a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0Z"/></svg>',
+      };
+      const PR_WORD = {
+        open: "open",
+        merged: "merged",
+        closed: "closed without merging",
+        draft: "draft",
+      };
+      const prMark = (p) =>
+        p && p.state !== "none"
+          ? `<span class="pr pr-${p.state}" title="Pull request #${p.n} · ${PR_WORD[p.state]}">${OCT[p.state]}#${p.n}</span>`
+          : "";
+      const WHERE = { local: "local", remote: "origin", both: "local + origin" };
+      // One risk marker: orange for Medium, red for High or Destructive (one icon even if both).
+      function riskMark(risk, destr, why = "") {
+        if (!destr && risk !== "High" && risk !== "Medium") return "";
+        const red = destr || risk === "High";
+        const words = [
+          risk === "High" || risk === "Medium" ? `${risk} risk` : "",
+          destr ? "Destructive: removes for good, asks to confirm" : "",
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        return `<span class="risk ${red ? "red" : "orange"}" title="${esc(words + (why ? ` · ${why}` : ""))}">${ICON.warn}</span>`;
+      }
+      function riskOf(n) {
+        if (n.leaf) return riskMark(n.risk, n.destr);
+        const w = wholeOf(n);
+        if (n.worktree && w)
+          return riskMark(
+            w.risk,
+            w.destr,
+            n.dirty ? `${n.dirty} uncommitted files are lost if the worktree is removed` : "",
+          );
+        return "";
+      }
+      // "?": the full "Why & what happens", as a tooltip on hover, focus or click.
+      function tipBody(n) {
+        const dl = (rows) =>
+          `<dl>${rows
+            .filter(([, v]) => v)
+            .map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`)
+            .join("")}</dl>`;
+        if (n.leaf && n.info) {
+          const i = n.info;
+          return dl([
+            ["Owner", i.owner],
+            ["What it is", i.what],
+            ["What happens", i.happens],
+            ["How to get it back", i.back],
+            ["Why offered", i.why],
+            ["Needs", n.blocker ? "Xcode closed" : ""],
+          ]);
+        }
+        if (n.leaf)
+          return dl([
+            ["Not offered", n.off || ""],
+            ["Why", n.act || ""],
+          ]);
+        const w = wholeOf(n);
+        const rows = [["About", n.sub || ""]];
+        if (n.pr && n.pr.state !== "none")
+          rows.push(["Pull request", `#${n.pr.n} · ${PR_WORD[n.pr.state]}`]);
+        if (n.dirty) rows.push(["Uncommitted", `${n.dirty} files`]);
+        if (isOwner(n) && n.stops)
+          rows.push([
+            "Depths",
+            n.stops
+              .map((st, i) => `${st.label}: ${st.hint || ""} (${human(setSize(stopLeaves(n, i)))})`)
+              .join(" · "),
+          ]);
+        if (w && w.info)
+          rows.push(
+            [`${w.label}`, w.info.happens],
+            ["How to get it back", w.info.back],
+            ["Why offered", w.info.why],
+          );
+        return dl(rows);
+      }
+      const qMark = (n) =>
+        `<span class="qwrap ${S.info.has(n.id) ? "open" : ""}"><button class="q" data-act="info" data-id="${n.id}" aria-label="Why & what happens" aria-expanded="${S.info.has(n.id)}">?</button><span class="tip" role="tooltip">${tipBody(n)}</span></span>`;
+      const sampleMark = (n) =>
+        n.sample
+          ? `<span class="sample" title="Sample data: the measurement has no detail here">sample</span>`
+          : "";
+      function title(n) {
+        if (n.branch)
+          return `${OCT.branch}<span class="label">${esc(n.label)}</span><span class="faint where">${WHERE[n.branch.where]}</span>${prMark(n.branch.pr)}`;
+        if (n.worktree)
+          return `${OCT.branch}<span class="label ${n.main ? "" : ""}">${esc(n.label)}</span>${n.main ? '<span class="faint where">main checkout</span>' : ""}${prMark(n.pr)}${n.dirty ? `<span class="dirty" title="${n.dirty} uncommitted files">●</span>` : ""}`;
+        return `<span class="label ${n.owner ? "strongish" : ""}">${esc(n.label)}</span>`;
+      }
+      function leafRight(l, covered) {
+        const r = runEntry(l);
+        if (r) {
+          const label = {
+            waiting: "waiting",
+            verifying: "verifying…",
+            removing: `${Math.round(r.progress * 100)} %`,
+            done: `${ico("check", "success")}`,
+            failed: '<span class="danger">failed</span>',
+            skipped: "skipped",
+          }[r.status];
+          return right(r.status === "done" ? r.mb : 0, r.mb, {
+            sub: label,
+            meter: r.status === "done" ? 1 : r.progress,
+            ok: r.status === "done",
+            small: true,
+          });
+        }
+        if (l.off)
+          return `<div class="right sm"><span class="big faint"><span class="state">${/^(in use|used)/.test(l.off) ? "in use" : "kept"}</span>${human(l.mb)}</span></div>`;
+        if (covered)
+          return `<div class="right sm" title="Taken by “${esc(covered.label)}”"><span class="big faint">included</span></div>`;
+        if (runShown()) return right(0, l.mb, { faint: true, small: true });
+        return right(eff(l) ? l.mb : 0, l.mb, { small: true });
+      }
+      const shownKids = (n) => kids(n).filter((c) => !(c.leaf && c.whole));
+      function renderNode(n) {
+        const dis = frozen();
+        if (n.leaf) {
+          const covered = coveredBy(n),
+            r = runEntry(n);
+          const failed = r && r.status === "failed";
+          return `<li><div class="node leaf ${failed ? "failed" : ""} ${n.off ? "offleaf" : ""} ${covered ? "covered" : ""}">
+      <span></span>${checkbox(n.off ? "false" : nodeState(n), `data-act="check" data-id="${n.id}"`, dis || n.off || covered)}
+      <div class="main"><span class="lab">${title(n)}${riskOf(n)}${qMark(n)}${sampleMark(n)}</span></div>
+      ${leafRight(n, covered)}</div>
+      ${failed ? `<div class="why">${esc(r.why)}</div>` : ""}</li>`;
+        }
+        const open = n.layer ? !S.open.has(`x-${n.id}`) : S.open.has(n.id);
+        const children = shownKids(n);
+        const openId = n.layer ? `x-${n.id}` : n.id;
+        const ignore =
+          n.app && !dis
+            ? `<button class="btn ghost mini" data-act="ignore" data-id="${n.id}" title="Add to the ignore list: never shown or cleaned">Ignore</button>`
+            : "";
+        const covered = inScopeWhole(n) && S.sel.has(inScopeWhole(n).id);
+        return `<li class="${n.owner ? "owner" : "layer"}"><div class="node ${n.owner ? "ownerrow" : "layerrow"} ${covered ? "covered" : ""}">
+      ${children.length ? `<button class="hit" data-act="open" data-id="${openId}"><span class="chev" data-open="${open}">${ICON.chev}</span></button>` : "<span></span>"}
+      ${checkbox(nodeState(n), `data-act="check" data-id="${n.id}"`, dis || covered)}
+      <div class="main"><span class="lab">${n.icon ? `<img class="appicon" src="${n.icon}" alt="" />` : ""}<button class="hit titlehit" data-act="open" data-id="${openId}">${title(n)}</button>${riskOf(n)}${qMark(n)}${sampleMark(n)}</span></div>
+      <div class="end">${isOwner(n) ? renderStops(n, dis) : n.worktree ? renderWorktreeStops(n, dis || covered) : ""}${ignore}${nodeRight(n, true)}</div></div>
+      ${open && children.length ? `<ul class="tree">${children.map(renderNode).join("")}</ul>` : ""}</li>`;
+      }
+      // The owner's depth: a segmented control of its stops; "mixed" (no stop lit, a dash) once something
+      // below was changed by hand; clicking a stop resets the children to it.
+      function renderStops(o, dis) {
+        const stops = stopsOf(o);
+        if (stops.length < 2) return "";
+        const mode = ownerMode(o),
+          cur = stopOf(o),
+          mixed = mode === "mixed";
+        return `<span class="seg2 depthseg ${mixed ? "mixed" : ""}" title="${mixed ? "Changed by hand below · pick a depth to reset" : "How deep"}">${mixed ? '<span class="segdash" aria-label="mixed">–</span>' : ""}${stops.map((st, i) => `<button data-act="stop" data-id="${o.id}" data-v="${i}" aria-pressed="${!mixed && i === cur}" class="${st.destr ? "destrstop" : ""}" ${dis || !stopUsable(o, i) ? "disabled" : ""} title="${esc(`${st.hint || st.label} · ${human(setSize(stopLeaves(o, i)))}`)}">${esc(st.label)}</button>`).join("")}</span>`;
+      }
+      // A linked worktree's own choice: clean inside it, or remove the worktree (which takes its deps and build cache).
+      function renderWorktreeStops(n, dis) {
+        const w = wholeOf(n);
+        if (!w) return "";
+        const removing = S.sel.has(w.id);
+        return `<span class="seg2 depthseg">${[
+          ["Safe", false, "Clean inside: pick its dependencies and build cache"],
+          [
+            "Remove worktree",
+            true,
+            `git worktree remove · ${human(w.mb)}${w.destr ? " · Destructive" : ""}`,
+          ],
+        ]
+          .map(
+            ([label, rm, tip]) =>
+              `<button data-act="wtstop" data-id="${n.id}" data-v="${rm ? 1 : 0}" aria-pressed="${removing === rm}" class="${rm && w.destr ? "destrstop" : ""}" ${dis ? "disabled" : ""} title="${esc(tip)}">${label}</button>`,
+          )
+          .join("")}</span>`;
+      }
+      function renderBody() {
+        const head = `<div class="listhead"><span></span><span>Category</span><span>${runShown() ? "Freed" : "Selected · could free"}</span></div>`;
+        return `<div class="body" id="body">${S.variant === "B" ? renderDepth() : ""}<div>${head}<div class="list">${CATS.map(renderRow).join("")}</div></div></div>`;
+      }
+
+      // ───────────────────────── dock: toast, asks, bottom bar, run bar ─────────────────────────
+      function renderToast() {
+        if (!S.toast) return "";
+        return `<div class="toast">${ico("check", "success")}<span class="grow">${esc(S.toast.text)}</span><button class="btn ghost mini" data-act="undo">Undo</button><button class="btn ghost icon" data-act="toastx">${ICON.x}</button></div>`;
+      }
+      function renderAsks() {
+        if (!S.asks.length) return "";
+        const i = Math.min(S.askIdx, S.asks.length - 1),
+          a = S.asks[i];
+        return `<section class="asks">
+    <div class="line">${ico(a.kind === "Blocker" ? "warn" : "excl", "warning")}<span class="ttl grow">${esc(a.title)}</span>
+      ${S.asks.length > 1 ? `<span class="line" style="gap:2px"><button class="btn ghost icon" data-act="asknav" data-v="-1" ${i === 0 ? "disabled" : ""}>${ICON.chevL}</button><span class="small muted num">${i + 1} of ${S.asks.length}</span><button class="btn ghost icon" data-act="asknav" data-v="1" ${i === S.asks.length - 1 ? "disabled" : ""}>${ICON.chev}</button></span>` : ""}
+      <button class="btn ghost icon" data-act="askcancel" title="Cancel the cleaning">${ICON.x}</button></div>
+    <span class="small muted">${esc(a.meta)}</span><span class="small">${esc(a.detail)}</span>
+    ${a.list ? `<ul>${a.list.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
+    <div class="opts">${a.options.map((o, j) => `<button class="btn ${o.look}" data-act="answer" data-v="${j}">${esc(o.label)}</button>`).join("")}</div>
+  </section>`;
+      }
+      function emptyWords() {
+        if (S.variant === "A") return "Select what to clean · tick categories or items";
+        if (S.variant === "B") return "Depth is Off · choose a depth or tick items";
+        return "Every row is None · set a row to Safe or All";
+      }
+      function renderFoot() {
+        if (S.phase === "before")
+          return `<footer class="foot"><span class="grow small muted">Measure to see what can be cleaned</span><button class="btn contrast" disabled>Measure first</button></footer>`;
+        if (S.phase === "measuring")
+          return `<footer class="foot"><span class="grow small muted">Measuring · rows fill in as each driver finishes</span><button class="btn contrast" disabled>Clean</button></footer>`;
+        if (runShown()) return renderRunBar();
+        const ls = effLeaves();
+        if (!ls.length)
+          return `<footer class="foot"><span class="grow small muted label">${emptyWords()}</span><button class="btn contrast" disabled>Clean ${ofText(0, couldTotal())}</button></footer>`;
+        const mb = sum(ls.map((l) => l.mb)),
+          destr = ls.filter((l) => l.destr).length,
+          cats = new Set(ls.map(catOf)).size;
+        const asking = S.phase === "asking";
+        return `<footer class="foot">
+    <button class="btn ghost" data-act="clear" ${asking ? "disabled" : ""}>Clear</button>
+    <span class="grow small muted label">${asking ? "Waiting for your answer · " : ""}${plural(ls.length, "item")} in ${plural(cats, "category")}${destr ? ` · <span class="danger">${destr} for good</span>` : ""}</span>
+    <button class="btn contrast" data-act="clean" ${asking ? "disabled" : ""}>Clean ${ofText(mb, couldTotal())}</button></footer>`;
+      }
+      function renderRunBar() {
+        const r = S.run,
+          freed = freedSoFar(),
+          total = sum(r.items.map((x) => x.mb));
+        const fin = r.items.filter((x) => ["done", "failed", "skipped"].includes(x.status)).length;
+        const failed = r.items.filter((x) => x.status === "failed").length;
+        const active = [
+          ...new Set(
+            r.items
+              .filter((x) => ["verifying", "removing"].includes(x.status))
+              .map((x) => CAT[x.cat].label),
+          ),
+        ];
+        const chevron = `<button class="btn ghost icon" data-act="progress" title="Progress by group"><span class="chev" style="transform:rotate(${S.progressOpen ? 180 : 0}deg)">${ICON.chevUp}</span></button>`;
+        let main, buttons;
+        if (S.phase === "done") {
+          main = `<span class="${failed ? "warning" : "success"}">${ico(failed ? "warn" : "check")}</span><span class="grow"><span class="strong">${r.stopped ? "Stopped · freed" : "Freed"} ${ofText(freed, total)}</span><span class="small muted">${failed ? ` · <span class="danger">${failed} failed</span>` : ""}</span></span>`;
+          buttons = `<button class="btn" data-act="measure">${ico("refresh")}Measure now</button><button class="btn contrast" data-act="close">Close</button>`;
+        } else {
+          const paused = S.phase === "paused";
+          main = `${paused ? ico("pause", "muted") : '<span class="spin"></span>'}<span class="grow" style="min-width:0;display:flex;flex-direction:column">
+      <span><span class="strong">${paused ? "Paused · " : ""}Freed ${ofText(freed, total)}</span><span class="muted small"> · ${fin} of ${r.items.length} steps</span></span>
+      <span class="small faint label">${paused ? "Nothing is acting" : active.join(" · ") || "verifying…"}</span></span>`;
+          buttons = paused
+            ? `<button class="btn" data-act="resume">${ico("play")}Resume</button><button class="btn" data-act="stop">${ico("stop")}Stop</button>`
+            : `<button class="btn" data-act="pause">${ico("pause")}Pause</button><button class="btn" data-act="stop">${ico("stop")}Stop</button>`;
+        }
+        return `${S.progressOpen ? renderProgress() : ""}<footer class="foot">${chevron}${main}${buttons}</footer>`;
+      }
+      function renderProgress() {
+        const groups = [...new Set(S.run.items.map((x) => x.cat))];
+        return `<div class="progress">${groups
+          .map((g) => {
+            const xs = S.run.items.filter((x) => x.cat === g);
+            const fin = xs.filter((x) => ["done", "failed", "skipped"].includes(x.status)).length;
+            const now = xs.find((x) => ["verifying", "removing"].includes(x.status));
+            const failed = xs.some((x) => x.status === "failed");
+            const state = failed
+              ? `<span class="danger">failed</span>`
+              : fin === xs.length
+                ? `<span class="success">${ico("check")}</span>`
+                : now
+                  ? `<span class="spin"></span>`
+                  : `<span class="faint">·</span>`;
+            return `<div class="step">${state}<span class="label">${esc(CAT[g].label)}${now ? `<span class="faint"> · ${now.status} ${esc(pathLabel(NODES[now.id]))}</span>` : ""}</span><span class="num muted">${fin} of ${xs.length} · ${ofText(freedIn(CATNODE[g]), sum(xs.map((x) => x.mb)))}</span></div>`;
+          })
+          .join("")}</div>`;
+      }
+
+      // ───────────────────────── modals (mock destinations) ─────────────────────────
+      function renderModal() {
+        if (S.modal === "ignore") {
+          return `<div class="pmodal"><div class="pbox">
+      <div class="line"><span class="strong grow">Ignore list</span><button class="btn ghost icon" data-act="modal" data-v="">${ICON.x}</button></div>
+      <span class="small muted">Ignored apps are never offered: not in this panel, not in the daily run. Prototype: Settings › Cleanup › Ignore list.</span>
+      <ul class="ilist">${[...S.ignored].map((n) => `<li><span class="grow">${esc(n)}</span><button class="btn ghost mini" data-act="unignore" data-v="${esc(n)}">Remove</button></li>`).join("") || '<li class="faint">Nothing ignored</li>'}</ul>
+      <div class="line"><input id="ignore-add" class="input grow" placeholder="App name, e.g. Xcode" /><button class="btn" data-act="addignore">Add</button></div>
+      <div class="line"><span class="grow"></span><button class="btn contrast" data-act="modal" data-v="">Done</button></div></div></div>`;
+        }
+        if (S.modal === "settings") {
+          const row = (k, v) =>
+            `<div class="srow"><span class="grow">${k}</span><span class="muted">${v}</span></div>`;
+          return `<div class="pmodal"><div class="pbox">
+      <div class="line"><span class="strong grow">Settings › Cleanup</span><button class="btn ghost icon" data-act="modal" data-v="">${ICON.x}</button></div>
+      <span class="small muted">Mock of where the link leads; nothing here changes the panel's figures.</span>
+      ${row("Daily cleaning", "Off · weekdays 9:00 when on")}${row("What the daily run may take", "Safe only")}
+      ${row("Ignored apps", `${S.ignored.size} · <button class="link" data-act="modal" data-v="ignore">Edit</button>`)}
+      ${row("Measurement older than", "24 h is measured again")}${row("Removing for good", "Always asks")}
+      <div class="line"><span class="grow"></span><button class="btn contrast" data-act="modal" data-v="">Close</button></div></div></div>`;
+        }
+        return "";
+      }
+      function render() {
+        const body = document.getElementById("body"),
+          scroll = body ? body.scrollTop : 0;
+        document.getElementById("panel").innerHTML =
+          renderHead() +
+          renderBody() +
+          `<div class="dock">${renderToast()}${renderAsks()}${renderFoot()}</div>` +
+          renderModal();
+        document.getElementById("body").scrollTop = scroll;
+        renderChrome();
+      }
+
+      // ───────────────────────── measuring ─────────────────────────
+      const activeMeasure = () =>
+        CATS.map((c) => c.key)
+          .filter((k) => !S.measured.has(k))
+          .slice(0, 4);
+      function measureTick(dt) {
+        for (const k of activeMeasure()) {
+          S.measureT[k] = (S.measureT[k] || 0) + dt;
+          if (S.measureT[k] >= MEASURE_SECONDS[k]) S.measured.add(k);
+        }
+        if (S.measured.size === CATS.length) S.phase = "measured";
+      }
+      function startMeasure() {
+        S.run = null;
+        S.asks = [];
+        S.sel = new Set();
+        S.depth = 0;
+        S.failOpen.clear();
+        S.measured = new Set();
+        S.measureT = {};
+        S.phase = "measuring";
+      }
+
+      // ───────────────────────── asks ─────────────────────────
+      function pathLabel(l) {
+        const chain = [l, ...ancestors(l)].reverse();
+        const name = l.verb || l.label;
+        return chain.length > 1 ? `${chain[0].label} › ${name}` : name;
+      }
+      function computeAsks() {
+        const ls = effLeaves(),
+          asks = [];
+        const blocked = ls.filter((l) => l.blocker);
+        if (blocked.length && S.xcodeRunning)
+          asks.push({
+            kind: "Blocker",
+            title: "Xcode is running",
+            meta: `Developer tools & Xcode · ${plural(blocked.length, "item")} · ${human(sum(blocked.map((l) => l.mb)))}`,
+            detail:
+              "These can't be removed while Xcode is open. Quit it (unsaved work asks first), or leave them out of this cleaning; everything else goes on.",
+            list: blocked.map(pathLabel),
+            options: [
+              { label: "Skip these", look: "", do: "skip", ids: blocked.map((l) => l.id) },
+              { label: "Quit Xcode", look: "contrast", do: "quit" },
+            ],
+          });
+        const byCat = {};
+        for (const l of ls.filter((x) => x.destr))
+          (byCat[catOf(l)] = byCat[catOf(l)] || []).push(l);
+        for (const [cat, xs] of Object.entries(byCat))
+          asks.push({
+            kind: "Confirm",
+            title:
+              xs.length === 1
+                ? `Confirm: ${xs[0].label} (${ancestors(xs[0]).pop()?.label || CAT[cat].label})`
+                : `Confirm: ${plural(xs.length, "item")} remove for good`,
+            meta: `${CAT[cat].label} · ${plural(xs.length, "item")} · ${human(sum(xs.map((l) => l.mb)))}`,
+            detail:
+              "Not rebuilt or downloaded again: data, sign-ins, uncommitted work or files go to the Trash (or are deleted inside a VM).",
+            list: xs.map(pathLabel),
+            options: [
+              { label: "Leave these out", look: "", do: "skip", ids: xs.map((l) => l.id) },
+              { label: "I confirm", look: "danger", do: "confirm" },
+            ],
+          });
+        return asks;
+      }
+      function clean() {
+        const asks = computeAsks();
+        if (asks.length) {
+          S.asks = asks;
+          S.askIdx = 0;
+          S.phase = "asking";
+        } else startRun();
+      }
+      function answer(j) {
+        const o = S.asks[S.askIdx].options[j];
+        if (o.do === "skip") o.ids.forEach((id) => S.sel.delete(id));
+        if (o.do === "quit") S.xcodeRunning = false;
+        S.asks.splice(S.askIdx, 1);
+        S.askIdx = Math.min(S.askIdx, Math.max(0, S.asks.length - 1));
+        if (!S.asks.length) {
+          if (effLeaves().length) startRun();
+          else S.phase = "measured";
+        }
+      }
+
+      // ───────────────────────── run ─────────────────────────
+      const RATE = 1600;
+      function startRun() {
+        const order = CATS.map((c) => c.key);
+        const items = effLeaves()
+          .map((l) => ({
+            id: l.id,
+            cat: catOf(l),
+            mb: l.mb,
+            status: "waiting",
+            progress: 0,
+            t: 0,
+            why: "",
+          }))
+          .sort((a, b) => order.indexOf(a.cat) - order.indexOf(b.cat));
+        S.run = { items, stopped: false };
+        S.asks = [];
+        S.phase = "cleaning";
+      }
+      const finished = (x) => ["done", "failed", "skipped"].includes(x.status);
+      function runTick(dt) {
+        const r = S.run;
+        const open = [...new Set(r.items.filter((x) => !finished(x)).map((x) => x.cat))].slice(
+          0,
+          3,
+        );
+        for (const cat of open) {
+          const x = r.items.find((y) => y.cat === cat && !finished(y));
+          if (x.status === "waiting") x.status = "verifying";
+          if (x.status === "verifying") {
+            x.t += dt;
+            if (x.t >= 0.4) x.status = "removing";
+            continue;
+          }
+          x.progress = Math.min(1, x.progress + (dt * RATE) / Math.max(x.mb, 400));
+          if (S.failDocker && x.id === "dd-build" && x.progress > 0.3) {
+            x.status = "failed";
+            x.why =
+              "docker builder prune: Docker Desktop is not running. Start Docker Desktop and clean again; nothing was removed.";
+            continue;
+          }
+          if (x.progress >= 1) x.status = "done";
+        }
+        if (r.items.every(finished)) S.phase = "done";
+      }
+      function fastForward(until) {
+        let guard = 0;
+        while (S.phase === "cleaning" && !until() && guard++ < 5000) runTick(0.1);
+      }
+
+      // ───────────────────────── states ─────────────────────────
+      const openPath = (...ids) => ids.forEach((id) => S.open.add(id));
+      function baseSelection() {
+        S.sel = new Set();
+        S.depth = 0;
+        if (S.variant === "A")
+          [
+            "tunebox-caches",
+            "webfront-caches",
+            "notewell-caches",
+            "pnpm3",
+            "pnpm4",
+            "cargo",
+            "codex",
+            "messages",
+            "guitar-dist",
+          ].forEach((id) => S.sel.add(id));
+        if (S.variant === "B") {
+          S.depth = 1;
+          applyPolicy(policy(1));
+        }
+        if (S.variant === "C")
+          ["Apps", "Packages", "AppleData", "DevToolData"].forEach((k) => setLevel(k, "Safe"));
+      }
+      const dropBlocked = () =>
+        allLeaves()
+          .filter((l) => l.blocker)
+          .forEach((l) => S.sel.delete(l.id));
+      function applyPreset(p) {
+        Object.assign(S, {
+          preset: p,
+          run: null,
+          asks: [],
+          askIdx: 0,
+          xcodeRunning: true,
+          failDocker: false,
+          sel: new Set(),
+          stop: {},
+          depth: 0,
+          progressOpen: false,
+          toast: null,
+          modal: null,
+        });
+        S.failOpen.clear();
+        S.open.clear();
+        S.info.clear();
+        S.measured = new Set(CATS.map((c) => c.key));
+        S.phase = "measured";
+        if (p === "before") {
+          S.phase = "before";
+          S.measured = new Set();
+        }
+        if (p === "measuring") {
+          startMeasure();
+          measureTick(1.3);
+        }
+        if (p === "measured") openPath("cat-Repos", "artb");
+        if (p === "selection") {
+          baseSelection();
+          setStop(NODES.artb, 1);
+          setStop(NODES.webfront, 1);
+          S.sel.delete("webfront-offline"); // changed by hand below: Webfront's depth goes "mixed"
+          openPath("cat-Apps", "tunebox", "webfront", "cat-Repos", "artb");
+        }
+        if (p === "confirm") {
+          baseSelection();
+          dropBlocked();
+          setStop(NODES.tunebox, 2);
+          S.sel.add("dl-idle");
+          openPath("cat-Apps", "tunebox");
+          clean();
+        }
+        if (p === "blocker") {
+          baseSelection();
+          S.sel.add("xcode-dd");
+          S.sel.add("tc-592");
+          openPath("cat-DevTools", "xcode", "toolchains");
+          S.info.add("tc-592");
+          clean();
+        }
+        if (["cleaning", "paused", "done", "failed"].includes(p)) {
+          baseSelection();
+          dropBlocked();
+          if (p === "failed") {
+            setStop(NODES.docker, 0);
+            S.failDocker = true;
+            S.failOpen.add("Docker");
+            openPath("cat-Docker", "docker");
+          }
+          startRun();
+          const total = sum(S.run.items.map((x) => x.mb));
+          if (p === "cleaning") {
+            fastForward(() => freedSoFar() > total * 0.3);
+            openPath("cat-Packages", "pnpm");
+          }
+          if (p === "paused") {
+            fastForward(() => freedSoFar() > total * 0.55);
+            S.phase = "paused";
+            openPath("cat-Packages", "pnpm");
+          }
+          if (p === "done" || p === "failed") fastForward(() => false);
+        }
+        render();
+      }
+
+      // ───────────────────────── events ─────────────────────────
+      const panel = document.getElementById("panel");
+      function ignoreApp(n) {
+        leavesOf(n).forEach((l) => S.sel.delete(l.id));
+        S.ignored.add(n.label);
+        S.toast = {
+          text: `${n.label} is ignored: it no longer shows here or in any cleaning.`,
+          app: n.label,
+          until: Date.now() + 8000,
+        };
+      }
+      panel.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-act]");
+        if (!b || b.disabled) return;
+        const { act, cat, id, v } = b.dataset;
+        const touch = () => {
+          if (S.phase === "measured" && effLeaves().length) S.preset = "selection";
+        };
+        switch (act) {
+          case "measure":
+            S.preset = "measuring";
+            startMeasure();
+            break;
+          case "open":
+            S.open.has(id) ? S.open.delete(id) : S.open.add(id);
+            break;
+          case "check":
+            toggleNode(NODES[id]);
+            touch();
+            break;
+          case "info":
+            S.info.has(id) ? S.info.delete(id) : S.info.add(id);
+            break;
+          case "stop":
+            setStop(NODES[id], +v);
+            touch();
+            break;
+          case "wtstop": {
+            const n = NODES[id],
+              w = wholeOf(n);
+            if (+v) S.sel.add(w.id);
+            else {
+              S.sel.delete(w.id);
+              const r = rootOf(n),
+                safe = new Set(stopLeaves(r, 0).map((l) => l.id));
+              leavesOf(n)
+                .filter((l) => safe.has(l.id))
+                .forEach((l) => S.sel.add(l.id));
+            }
+            touch();
+            break;
+          }
+          case "ignore":
+            ignoreApp(NODES[id]);
+            break;
+          case "undo":
+            if (S.toast) S.ignored.delete(S.toast.app);
+            S.toast = null;
+            break;
+          case "toastx":
+            S.toast = null;
+            break;
+          case "modal":
+            S.modal = v || null;
+            break;
+          case "unignore":
+            S.ignored.delete(v);
+            break;
+          case "addignore": {
+            const inp = document.getElementById("ignore-add");
+            const name = inp && inp.value.trim();
+            if (name) {
+              const n = T.Apps.find((a) => a.label.toLowerCase() === name.toLowerCase());
+              if (n) leavesOf(n).forEach((l) => S.sel.delete(l.id));
+              S.ignored.add(n ? n.label : name);
+            }
+            break;
+          }
+          case "depth":
+            S.depth = +v;
+            S.sel = new Set();
+            applyPolicy(policy(+v));
+            touch();
+            break;
+          case "level":
+            setLevel(cat, v);
+            touch();
+            break;
+          case "clear":
+            S.sel = new Set();
+            S.depth = 0;
+            S.preset = "measured";
+            break;
+          case "clean":
+            clean();
+            break;
+          case "answer":
+            answer(+v);
+            break;
+          case "asknav":
+            S.askIdx += +v;
+            break;
+          case "askcancel":
+            S.asks = [];
+            S.phase = "measured";
+            break;
+          case "pause":
+            S.phase = "paused";
+            S.preset = "paused";
+            break;
+          case "resume":
+            S.phase = "cleaning";
+            S.preset = "cleaning";
+            break;
+          case "stop":
+            S.run.stopped = true;
+            S.run.items
+              .filter((x) => !["done", "failed"].includes(x.status))
+              .forEach((x) => (x.status = "skipped"));
+            S.phase = "done";
+            break;
+          case "close":
+            applyPreset("measured");
+            return;
+          case "progress":
+            S.progressOpen = !S.progressOpen;
+            break;
+          case "failopen": {
+            S.open.add(`cat-${cat}`);
+            const xs = S.run.items.filter((x) => x.cat === cat && x.status === "failed");
+            xs.forEach((x) =>
+              ancestors(NODES[x.id]).forEach((a) =>
+                a.layer ? S.open.delete(`x-${a.id}`) : S.open.add(a.id),
+              ),
+            );
+            break;
+          }
+        }
+        render();
+      });
+      panel.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && e.target.id === "ignore-add")
+          panel.querySelector('[data-act="addignore"]').click();
+      });
+      function setHover(k) {
+        if (S.hover === k) return;
+        S.hover = k;
+        document
+          .querySelectorAll(".seg[data-seg]")
+          .forEach(
+            (s) => (s.dataset.hover = k === null ? "" : s.dataset.seg === k ? "hot" : "cold"),
+          );
+        document
+          .querySelectorAll(".entry")
+          .forEach((r) => r.classList.toggle("hot", r.dataset.cat === k));
+      }
+      panel.addEventListener("mouseover", (e) => {
+        const seg = e.target.closest(".seg[data-seg]"),
+          row = e.target.closest(".entry > .row");
+        setHover(seg ? seg.dataset.seg : row ? row.parentElement.dataset.cat : null);
+      });
+      panel.addEventListener("mouseleave", () => setHover(null));
+      setInterval(() => {
+        if (S.toast && Date.now() > S.toast.until) {
+          S.toast = null;
+          render();
+        }
+        if (S.phase === "measuring") {
+          measureTick(0.25);
+          if (S.phase === "measured") S.preset = "measured";
+          render();
+        } else if (S.phase === "cleaning" && S.run) {
+          runTick(0.25);
+          if (S.phase === "done")
+            S.preset = S.run.items.some((x) => x.status === "failed") ? "failed" : "done";
+          render();
+        }
+      }, 250);
+
+      // ───────────────────────── numbers check: what must add up ─────────────────────────
+      function checkNumbers() {
+        const bad = [];
+        for (const n of Object.values(NODES)) {
+          const w = n.leaf ? null : (n.children || []).find((c) => c.leaf && c.whole);
+          if (w) {
+            const rest = sum(n.children.filter((c) => c !== w).map(fullSize));
+            if (w.mb < rest) bad.push(`${n.label}: whole ${w.mb} < parts ${rest}`);
+          }
+        }
+        for (const c of CATS) {
+          const on = sum(
+            leavesOf(CATNODE[c.key])
+              .filter((l) => l.off)
+              .map((l) => l.mb),
+          );
+          if (fullSize(CATNODE[c.key]) + on > c.mb)
+            bad.push(`${c.key}: could ${fullSize(CATNODE[c.key])} + kept ${on} > on disk ${c.mb}`);
+        }
+        return bad;
+      }
+
+      // ───────────────────────── chrome outside the frame ─────────────────────────
+      const NOTES = {
+        A: "<p><b>Nothing is preselected.</b> Tick a category, an owner, a layer or a leaf: every level has a tri-state box, and ticking a parent ticks its parts. Clean stays disabled at “0 of …” until something is ticked.</p>",
+        B: "<p><b>One global depth</b>: Off · Safe · Safe + offered · Deeper; default Off. Each stop shows what it would free. Ticking items afterwards makes it <b>custom</b>. Destructive items enter only at Deeper and always ask; removing a whole app, repo, worktree or VM is never taken by a stop.</p>",
+        C: "<p><b>Each row has its own depth</b>: None · Safe · All (All = every part, destructive ones included; whole removals stay your own tick). Changing anything inside makes the row <b>custom</b>.</p>",
+      };
+      function renderChrome() {
+        document.getElementById("vtabs").innerHTML = Object.entries(VARIANTS)
+          .map(
+            ([k, v]) =>
+              `<button role="tab" aria-selected="${S.variant === k}" data-variant="${k}">${v.name}</button>`,
+          )
+          .join("");
+        document.getElementById("states").innerHTML = PRESETS.map(
+          ([k, l]) => `<button data-preset="${k}" aria-selected="${S.preset === k}">${l}</button>`,
+        ).join("");
+        const bad = checkNumbers();
+        document.getElementById("notesbody").innerHTML =
+          `<div class="note">${NOTES[S.variant]}</div>
+    <div class="note"><p><b>One item model for every driver</b>: owner → layers → leaves (an app; a repo → worktrees → dependencies / build cache / ignored files; an engine → context → images / containers / volumes / build cache; Xcode → simulators / runtimes …). Each owner has a <b>checkbox</b> (whether it is in) and a <b>segmented depth</b> (how deep: Safe | Deeper | Delete app, Safe | Merged &amp; idle | Remove repo, Safe | All unused | Delete VM…); a stop ticks exactly its children. Changing something below by hand turns the depth <b>mixed</b> (a dash, no stop lit); clicking a stop resets the children.</p>
+      <p><b>Owner decisions 2026-12-05.</b> <b>A way the server withholds is shown, greyed</b> (a kept app's Delete app, a repository's Remove repo while it has linked worktrees or is kept, a running VM's Delete VM): it cannot be picked, and the owner's “?” names it with the server's reason (“kept by keep_apps in config.json”). <b>A category row has the same segmented depth</b>: None, then its owners' stops in depth order (called as they call them, else plainly: Safe, Deeper, Remove); picking one puts each owner at its deepest stop no deeper that takes something (out with none; an owner without stops stays as it is; a withheld way never), and the segment reads mixed until every owner agrees. Its Remove counts as the click on each owner's own segment; what removes for good still asks to confirm at Clean. <b>“X of Y”: Y is the most the row could free by any of its ways</b>, its whole removal included, each byte once, whatever is picked (a gone app's leftovers read “0 of 43 MB” before anything is ticked); one format on every row.</p>
+      <p>A <b>whole removal</b> (Remove the whole app / repository / worktree, Delete the VM disk) takes everything under it: its parts show “included above” and count once. Deleting a branch stays separate from removing its worktree.</p>
+      <p>Every leaf has <b>Why & what happens</b>: Owner · What it is · What happens · How to get it back · Why offered. Items marked <span class="sample">sample</span> are made up where the measurement has no detail.</p></div>
+    <div class="note"><p><b>One form everywhere: “selected of could free”</b>, on every row, owner, layer and leaf, and “Clean X of Y GB” for the whole list. Could free follows each owner's <b>current</b> depth (plus what was picked by hand beyond it), so Y moves with the depth you choose. macOS purgeable (${human(VOLUME.purgeable)}) is an info row outside the total.</p>
+      <p class="${bad.length ? "danger" : "faint"}" id="numcheck">Numbers check: ${bad.length ? esc(bad.join("; ")) : "every whole removal ≥ its parts, every category's could-free ≤ its size on disk."}</p></div>`;
+      }
+      document.getElementById("vtabs").addEventListener("click", (e) => {
+        const b = e.target.closest("[data-variant]");
+        if (!b) return;
+        S.variant = b.dataset.variant;
+        localStorage.setItem("dp-variant", S.variant);
+        applyPreset(S.preset);
+      });
+      document.getElementById("states").addEventListener("click", (e) => {
+        const b = e.target.closest("[data-preset]");
+        if (b) applyPreset(b.dataset.preset);
+      });
+
+      // Deep links: #B-confirm opens variant B in the "Confirm destructive ask" state.
+      const [hv, hp] = location.hash.slice(1).split("-");
+      if (VARIANTS[hv]) S.variant = hv;
+      applyPreset(PRESETS.some((p) => p[0] === hp) ? hp : "measured");
+    </script>
+  </body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
+  "tabWidth": 2,
+  "useTabs": false,
+  "semi": true,
+  "singleQuote": false,
+  "trailingComma": "all",
+  "proseWrap": "preserve",
+  "ignorePatterns": [
+    "pnpm-lock.yaml",
+    "node_modules/**",
+    "dist/**",
+    "drizzle/**",
+    "**/*.md",
+    ".agents/**",
+    "plugin/dist/**",
+    "tests/fixtures/**"
+  ]
+}

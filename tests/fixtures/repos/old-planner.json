@@ -1,0 +1,241 @@
+{
+  "a repository used recently gets nothing": [
+    {
+      "scope": {
+        "_tag": "All"
+      },
+      "kinds": [],
+      "skipped": []
+    }
+  ],
+  "idle past the artifact age: rebuildable directories go and git gc runs, at once": [
+    {
+      "scope": {
+        "_tag": "All"
+      },
+      "kinds": [
+        "GitGc web",
+        "RemoveArtifacts web"
+      ],
+      "skipped": []
+    }
+  ],
+  "idle past the archive age: archived at once; the original waits for consent": [
+    {
+      "scope": {
+        "_tag": "All"
+      },
+      "kinds": [
+        "Archive old",
+        "GitGc old",
+        "TrashOriginal old"
+      ],
+      "skipped": []
+    }
+  ],
+  "delete rules, repos.keep, nested repositories and archive roots": [
+    {
+      "scope": {
+        "_tag": "All"
+      },
+      "kinds": [
+        "GitGc /Users/test/Documents/notes",
+        "GitGc outer",
+        "GitGc precious",
+        "GitGc test-thing",
+        "GitGc tutorials/react",
+        "TrashRepo test-thing",
+        "TrashRepo tutorials/react"
+      ],
+      "skipped": [
+        {
+          "path": "/Users/test/Documents/notes",
+          "reason": "outside the archive roots"
+        }
+      ]
+    }
+  ],
+  "a hold protects like repos.keep while it lasts": [
+    {
+      "scope": {
+        "_tag": "All"
+      },
+      "kinds": [
+        "GitGc held"
+      ],
+      "skipped": []
+    },
+    {
+      "scope": {
+        "_tag": "All"
+      },
+      "kinds": [
+        "Archive held",
+        "GitGc held",
+        "TrashOriginal held"
+      ],
+      "skipped": []
+    }
+  ],
+  "a stale linked worktree waits for consent; a vanished one is pruned": [
+    {
+      "scope": {
+        "_tag": "All"
+      },
+      "kinds": [
+        "PruneWorktrees main",
+        "RemoveWorktree main-wt"
+      ],
+      "skipped": []
+    },
+    {
+      "scope": {
+        "_tag": "Project",
+        "path": "/Users/test/Workspace/main"
+      },
+      "kinds": [
+        "PruneWorktrees main",
+        "RemoveWorktree main-wt"
+      ],
+      "skipped": []
+    },
+    {
+      "scope": {
+        "_tag": "Project",
+        "path": "/Users/test/Workspace/main-wt"
+      },
+      "kinds": [
+        "PruneWorktrees main",
+        "RemoveWorktree main-wt"
+      ],
+      "skipped": []
+    },
+    {
+      "scope": {
+        "_tag": "Worktree",
+        "path": "/Users/test/Workspace/main-wt"
+      },
+      "kinds": [
+        "RemoveWorktree main-wt"
+      ],
+      "skipped": []
+    }
+  ],
+  "a scope limits the proposals to what is under it": [
+    {
+      "scope": {
+        "_tag": "Project",
+        "path": "/Users/test/Workspace/two"
+      },
+      "kinds": [
+        "Archive two",
+        "GitGc two",
+        "TrashOriginal two"
+      ],
+      "skipped": []
+    }
+  ],
+  "the worktree, the local branch and the remote branch, each waiting for consent": [
+    {
+      "scope": {
+        "_tag": "All"
+      },
+      "kinds": [
+        "DeleteLocalBranch app",
+        "DeleteRemoteBranch app",
+        "RemoveWorktree app-feat"
+      ],
+      "skipped": []
+    }
+  ],
+  "left alone: commits after the merge, a stash, a dirty worktree; nothing without the host": [
+    {
+      "scope": {
+        "_tag": "All"
+      },
+      "kinds": [],
+      "skipped": [
+        {
+          "path": "app-feat",
+          "reason": "pull request #42 was merged, but its worktree has uncommitted or untracked files"
+        },
+        {
+          "path": "app",
+          "reason": "ahead has commits after pull request #7"
+        },
+        {
+          "path": "app",
+          "reason": "pull request #9 was merged, but stashed has a stash entry"
+        }
+      ]
+    },
+    {
+      "scope": {
+        "_tag": "All"
+      },
+      "kinds": [],
+      "skipped": []
+    }
+  ],
+  "an idle worktree whose pull request was merged is removed once, as merged, in every scope": [
+    {
+      "scope": {
+        "_tag": "All"
+      },
+      "kinds": [
+        "DeleteLocalBranch app",
+        "DeleteRemoteBranch app",
+        "RemoveWorktree app-feat"
+      ],
+      "skipped": []
+    },
+    {
+      "scope": {
+        "_tag": "Project",
+        "path": "/Users/test/Workspace/app"
+      },
+      "kinds": [
+        "DeleteLocalBranch app",
+        "DeleteRemoteBranch app",
+        "RemoveWorktree app-feat"
+      ],
+      "skipped": []
+    },
+    {
+      "scope": {
+        "_tag": "Worktree",
+        "path": "/Users/test/Workspace/app-feat"
+      },
+      "kinds": [
+        "DeleteLocalBranch app",
+        "DeleteRemoteBranch app",
+        "RemoveWorktree app-feat"
+      ],
+      "skipped": []
+    }
+  ],
+  "not the remote branch when repos.delete_remote_branches is off": [
+    {
+      "scope": {
+        "_tag": "All"
+      },
+      "kinds": [
+        "DeleteLocalBranch app",
+        "RemoveWorktree app-feat"
+      ],
+      "skipped": []
+    }
+  ],
+  "a target folder without Cargo.toml is no longer removed, as the old planner did": [
+    {
+      "scope": {
+        "_tag": "All"
+      },
+      "kinds": [
+        "GitGc rust",
+        "RemoveArtifacts rust"
+      ],
+      "skipped": []
+    }
+  ]
+}

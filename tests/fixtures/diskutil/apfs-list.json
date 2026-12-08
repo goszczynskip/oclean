@@ -1,0 +1,150 @@
+{
+  "Containers": [
+    {
+      "ContainerReference": "disk1",
+      "CapacityCeiling": 524288000,
+      "CapacityFree": 503316480,
+      "DesignatedPhysicalStore": "disk0s1",
+      "APFSContainerUUID": "A0000000-0000-4000-8000-000000000001",
+      "Volumes": [
+        {
+          "DeviceIdentifier": "disk1s1",
+          "Name": "iSCPreboot",
+          "Roles": [
+            "Preboot"
+          ],
+          "CapacityInUse": 6107136,
+          "APFSVolumeUUID": "A0000000-0000-4000-8000-000000000002",
+          "Encryption": false,
+          "FileVault": false
+        },
+        {
+          "DeviceIdentifier": "disk1s2",
+          "Name": "xART",
+          "Roles": [
+            "xART"
+          ],
+          "CapacityInUse": 6311936,
+          "APFSVolumeUUID": "A0000000-0000-4000-8000-000000000003",
+          "Encryption": false,
+          "FileVault": false
+        },
+        {
+          "DeviceIdentifier": "disk1s3",
+          "Name": "Hardware",
+          "Roles": [
+            "Hardware"
+          ],
+          "CapacityInUse": 3575808,
+          "APFSVolumeUUID": "A0000000-0000-4000-8000-000000000004",
+          "Encryption": false,
+          "FileVault": false
+        },
+        {
+          "DeviceIdentifier": "disk1s4",
+          "Name": "Recovery",
+          "Roles": [
+            "Recovery"
+          ],
+          "CapacityInUse": 20480,
+          "APFSVolumeUUID": "A0000000-0000-4000-8000-000000000005",
+          "Encryption": false,
+          "FileVault": false
+        }
+      ]
+    },
+    {
+      "ContainerReference": "disk3",
+      "CapacityCeiling": 494384795648,
+      "CapacityFree": 53251776512,
+      "DesignatedPhysicalStore": "disk0s2",
+      "APFSContainerUUID": "A0000000-0000-4000-8000-000000000006",
+      "Volumes": [
+        {
+          "DeviceIdentifier": "disk3s1",
+          "Name": "Macintosh HD",
+          "Roles": [
+            "System"
+          ],
+          "CapacityInUse": 13658558464,
+          "APFSVolumeUUID": "A0000000-0000-4000-8000-000000000007",
+          "Encryption": true,
+          "FileVault": true
+        },
+        {
+          "DeviceIdentifier": "disk3s2",
+          "Name": "Preboot",
+          "Roles": [
+            "Preboot"
+          ],
+          "CapacityInUse": 10843754496,
+          "APFSVolumeUUID": "A0000000-0000-4000-8000-000000000008",
+          "Encryption": false,
+          "FileVault": false
+        },
+        {
+          "DeviceIdentifier": "disk3s3",
+          "Name": "Recovery",
+          "Roles": [
+            "Recovery"
+          ],
+          "CapacityInUse": 1539350528,
+          "APFSVolumeUUID": "A0000000-0000-4000-8000-000000000009",
+          "Encryption": false,
+          "FileVault": false
+        },
+        {
+          "DeviceIdentifier": "disk3s4",
+          "Name": "Update",
+          "Roles": [
+            "Update"
+          ],
+          "CapacityInUse": 23912448,
+          "APFSVolumeUUID": "A0000000-0000-4000-8000-000000000010",
+          "Encryption": false,
+          "FileVault": false
+        },
+        {
+          "DeviceIdentifier": "disk3s5",
+          "Name": "Data",
+          "Roles": [
+            "Data"
+          ],
+          "CapacityInUse": 403093598208,
+          "APFSVolumeUUID": "A0000000-0000-4000-8000-000000000011",
+          "Encryption": true,
+          "FileVault": true
+        },
+        {
+          "DeviceIdentifier": "disk3s6",
+          "Name": "VM",
+          "Roles": [
+            "VM"
+          ],
+          "CapacityInUse": 11813478400,
+          "APFSVolumeUUID": "A0000000-0000-4000-8000-000000000012",
+          "Encryption": false,
+          "FileVault": false
+        }
+      ]
+    },
+    {
+      "ContainerReference": "disk6",
+      "CapacityCeiling": 17645436928,
+      "CapacityFree": 457043968,
+      "DesignatedPhysicalStore": "disk5s1",
+      "APFSContainerUUID": "A0000000-0000-4000-8000-000000000013",
+      "Volumes": [
+        {
+          "DeviceIdentifier": "disk6s1",
+          "Name": "iOS 26.2 Simulator",
+          "Roles": [],
+          "CapacityInUse": 17143148544,
+          "APFSVolumeUUID": "A0000000-0000-4000-8000-000000000014",
+          "Encryption": false,
+          "FileVault": false
+        }
+      ]
+    }
+  ]
+}

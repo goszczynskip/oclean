@@ -1,0 +1,2101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Close apps before cleaning: prototype</title>
+    <!--
+  Interactive prototype: the ask to close apps before a cleanup (owner report 2026-12-05: "looked bad").
+  Variant A, as the owner decided it (2026-12-06): the box over the bottom bar lists the apps to close
+  (icon, name, a short suffix only where closing matters, a status slot once there is an outcome, a
+  small Close per row), and the bottom bar is the one place for the primary action, a pure function
+  of the state and of what the box shows. One file, no build, no network; the style block is
+  docs/prototype/disk-panel.html's, then this prototype's additions. Apps, sizes and outcomes are made
+  up to show every outcome prepare.ts gives; icons are the bundles' own (sips → 64 px PNG). The host
+  (OpenCode) is never listed: its steps are withheld with why before the ask (preflight).
+-->
+    <style>
+      :root {
+        --bg-page: #0b0b0b;
+        --bg-base: #151515;
+        --bg-1: #1b1b1b;
+        --bg-2: #242424;
+        --bg-3: #2e2e2e;
+        --border: #2a2a2a;
+        --border-strong: #4d4d4d;
+        --focus: #6ea8fe;
+        --text: #ececec;
+        --muted: #a3a3a3;
+        --faint: #6b6b6b;
+        --danger: #f87171;
+        --danger-bg: rgba(248, 113, 113, 0.1);
+        --danger-border: rgba(248, 113, 113, 0.35);
+        --warning: #fbbf24;
+        --warning-bg: rgba(251, 191, 36, 0.08);
+        --warning-border: rgba(251, 191, 36, 0.35);
+        --success: #4ade80;
+        --info: #60a5fa;
+        --info-bg: rgba(96, 165, 250, 0.08);
+        --info-border: rgba(96, 165, 250, 0.35);
+        --r-sm: 4px;
+        --r-md: 6px;
+        --fs: 13px;
+        --fs-s: 12px;
+        font-family:
+          -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        background: var(--bg-page);
+        color: var(--text);
+        font-size: var(--fs);
+      }
+      button {
+        font: inherit;
+        color: inherit;
+      }
+      .wrap {
+        max-width: 880px;
+        margin: 0 auto;
+        padding: 10px 12px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        height: 100vh;
+        min-height: 640px;
+      }
+      .toolbar {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .toolbar .line {
+        flex-wrap: wrap;
+        align-items: flex-start;
+      }
+      .toolbar .line > .tlabel {
+        padding-top: 6px;
+      }
+      .pills.states {
+        flex: 1;
+        min-width: 0;
+      }
+      .toolbar {
+        flex: none;
+      }
+      .toolbar h1 {
+        font-size: 13px;
+        font-weight: 600;
+        margin: 0 6px 0 0;
+      }
+      .pills {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 2px;
+        padding: 2px;
+        background: var(--bg-2);
+        border-radius: var(--r-md);
+      }
+      .pills button {
+        border: 0;
+        background: none;
+        color: var(--muted);
+        padding: 4px 10px;
+        border-radius: var(--r-sm);
+        cursor: pointer;
+        font-size: var(--fs-s);
+      }
+      .pills button:hover {
+        color: var(--text);
+      }
+      .pills button[aria-selected="true"] {
+        background: var(--bg-base);
+        color: var(--text);
+        box-shadow: 0 0 0 1px var(--border-strong);
+      }
+      .pills.states button[aria-selected="true"] {
+        box-shadow: 0 0 0 1px var(--info-border);
+      }
+      .tlabel {
+        font-size: 11px;
+        color: var(--faint);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        width: 52px;
+        flex: none;
+      }
+      details.notes {
+        font-size: var(--fs-s);
+        color: var(--muted);
+      }
+      details.notes summary {
+        cursor: pointer;
+        color: var(--faint);
+      }
+      .note {
+        line-height: 1.45;
+        background: var(--bg-1);
+        border: 1px solid var(--border);
+        border-radius: var(--r-md);
+        padding: 8px 10px;
+        margin-top: 6px;
+      }
+      .note b {
+        color: var(--text);
+        font-weight: 600;
+      }
+      .note p {
+        margin: 0 0 6px;
+      }
+      .note p:last-child {
+        margin: 0;
+      }
+
+      /* the frame: OpenCode Desktop's side panel */
+      .frame {
+        position: relative;
+        width: 100%;
+        flex: 1;
+        min-height: 0;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow: hidden;
+        background: var(--bg-base);
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+      }
+      .panel {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        min-width: 0;
+      }
+      .head {
+        flex: none;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--border);
+      }
+      .body {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 12px 16px;
+      }
+      .dock {
+        flex: none;
+        display: flex;
+        flex-direction: column;
+        border-top: 1px solid var(--border);
+        background: var(--bg-1);
+      }
+      .foot {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 16px;
+        min-height: 48px;
+      }
+      .line {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+      .grow {
+        flex: 1;
+        min-width: 0;
+      }
+      .label {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .num {
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+        white-space: nowrap;
+      }
+      .small {
+        font-size: var(--fs-s);
+      }
+      .strong {
+        font-weight: 600;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .faint {
+        color: var(--faint);
+      }
+      .danger {
+        color: var(--danger);
+      }
+      .warning {
+        color: var(--warning);
+      }
+      .success {
+        color: var(--success);
+      }
+      .ico {
+        width: 14px;
+        height: 14px;
+        flex: none;
+        display: inline-block;
+        vertical-align: -2px;
+      }
+      .ico svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 28px;
+        padding: 0 10px;
+        border-radius: var(--r-sm);
+        border: 1px solid var(--border-strong);
+        background: var(--bg-2);
+        color: var(--text);
+        cursor: pointer;
+        white-space: nowrap;
+        font-size: var(--fs-s);
+      }
+      .btn:hover:not(:disabled) {
+        background: var(--bg-3);
+      }
+      .btn:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .btn.contrast {
+        background: var(--text);
+        color: #111;
+        border-color: var(--text);
+        font-weight: 600;
+      }
+      .btn.contrast:hover:not(:disabled) {
+        background: #fff;
+      }
+      .btn.danger {
+        background: var(--danger);
+        border-color: var(--danger);
+        color: #1a0b0b;
+        font-weight: 600;
+      }
+      .btn.ghost {
+        background: none;
+        border-color: transparent;
+        color: var(--muted);
+      }
+      .btn.ghost:hover:not(:disabled) {
+        background: var(--bg-2);
+        color: var(--text);
+      }
+      .btn.icon {
+        width: 24px;
+        height: 24px;
+        padding: 0;
+        justify-content: center;
+      }
+      .spin {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        border: 1.5px solid var(--border-strong);
+        border-top-color: var(--text);
+        animation: spin 0.8s linear infinite;
+        flex: none;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      .track {
+        position: relative;
+        display: flex;
+        height: 10px;
+        border-radius: var(--r-sm);
+        overflow: hidden;
+        background: var(--bg-3);
+      }
+      .seg {
+        position: relative;
+        flex: none;
+        height: 100%;
+        background: var(--c);
+        transition:
+          opacity 120ms ease,
+          width 300ms ease;
+        cursor: default;
+      }
+      .seg + .seg {
+        border-left: 1px solid var(--bg-base);
+      }
+      .seg.muted {
+        opacity: 0.45;
+      }
+      .seg.used {
+        background: var(--faint);
+        opacity: 0.6;
+      }
+      .seg .chosen {
+        position: absolute;
+        right: 0;
+        top: 0;
+        bottom: 0;
+        background: repeating-linear-gradient(
+          135deg,
+          rgba(255, 255, 255, 0.85) 0 2px,
+          transparent 2px 4px
+        );
+      }
+      .seg[data-hover="cold"] {
+        opacity: 0.25;
+      }
+      .seg[data-hover="hot"] {
+        box-shadow: inset 0 0 0 1.5px var(--text);
+      }
+      .legend {
+        display: flex;
+        gap: 12px;
+        font-size: 11px;
+        color: var(--faint);
+      }
+      .legend i {
+        display: inline-block;
+        width: 10px;
+        height: 8px;
+        border-radius: 2px;
+        vertical-align: 0;
+        margin-right: 4px;
+      }
+
+      .dot {
+        flex: none;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--c);
+      }
+      .dot.off {
+        opacity: 0.3;
+      }
+      .dot.pulse {
+        animation: ring 1.2s ease-out infinite;
+      }
+      @keyframes ring {
+        0% {
+          box-shadow: 0 0 0 0 var(--c);
+        }
+        70% {
+          box-shadow: 0 0 0 6px transparent;
+        }
+        100% {
+          box-shadow: 0 0 0 0 transparent;
+        }
+      }
+
+      .listhead {
+        display: grid;
+        grid-template-columns: 16px minmax(0, 1fr) auto;
+        column-gap: 8px;
+        padding: 0 8px;
+        font-size: 11px;
+        color: var(--faint);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+      .list {
+        display: flex;
+        flex-direction: column;
+      }
+      .entry + .entry {
+        box-shadow: 0 -1px 0 var(--border);
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 16px minmax(0, 1fr) auto;
+        align-items: center;
+        column-gap: 8px;
+        min-height: 40px;
+        padding: 4px 8px;
+        border-radius: var(--r-sm);
+      }
+      .entry.hot > .row {
+        background: var(--bg-2);
+      }
+      .hit {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        border: 0;
+        background: none;
+        padding: 0;
+        cursor: pointer;
+        text-align: left;
+        align-self: stretch;
+      }
+      .hit .main {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .chev {
+        flex: none;
+        width: 12px;
+        height: 12px;
+        color: var(--faint);
+        transition: transform 120ms;
+      }
+      .chev[data-open="true"] {
+        transform: rotate(90deg);
+      }
+      .end {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        justify-content: flex-end;
+        white-space: nowrap;
+      }
+      .right {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        min-width: 112px;
+      }
+      .right .big {
+        font-variant-numeric: tabular-nums;
+      }
+      .right .sub {
+        font-size: 11px;
+        color: var(--faint);
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+      }
+      .meter {
+        display: block;
+        width: 112px;
+        height: 3px;
+        margin: 3px 0 2px;
+        border-radius: 2px;
+        background: var(--bg-3);
+        overflow: hidden;
+      }
+      .meter > span {
+        display: block;
+        height: 100%;
+        background: var(--c);
+        transition: width 200ms linear;
+      }
+      .check {
+        flex: none;
+        width: 16px;
+        height: 16px;
+        border-radius: var(--r-sm);
+        border: 1px solid var(--border-strong);
+        background: var(--bg-base);
+        padding: 0;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: #111;
+      }
+      .check[aria-checked="true"],
+      .check[aria-checked="mixed"] {
+        background: var(--text);
+        border-color: var(--text);
+      }
+      .check:disabled {
+        opacity: 0.35;
+        cursor: default;
+      }
+      .check svg {
+        width: 12px;
+        height: 12px;
+      }
+      .space {
+        width: 16px;
+      }
+      .expansion {
+        padding: 2px 0 10px 32px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .explain {
+        font-size: var(--fs-s);
+        color: var(--muted);
+        padding: 2px 8px 6px;
+        line-height: 1.4;
+      }
+      .item {
+        display: grid;
+        grid-template-columns: 16px minmax(0, 1fr) auto auto;
+        align-items: center;
+        column-gap: 8px;
+        padding: 4px 8px;
+        border-radius: var(--r-sm);
+        min-height: 36px;
+      }
+      .item:hover {
+        background: var(--bg-1);
+      }
+      .item .main {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .item .meta {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11px;
+        color: var(--muted);
+        min-width: 0;
+        flex-wrap: wrap;
+      }
+      .item.failed {
+        background: var(--danger-bg);
+      }
+      .why {
+        font-size: 11px;
+        color: var(--danger);
+        padding: 0 8px 6px 32px;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        padding: 0 5px;
+        border-radius: var(--r-sm);
+        font-size: 10.5px;
+        line-height: 16px;
+        white-space: nowrap;
+        color: var(--muted);
+        border: 1px solid var(--border-strong);
+      }
+      .badge.r-Medium {
+        color: var(--warning);
+        border-color: var(--warning-border);
+      }
+      .badge.r-High {
+        color: var(--danger);
+        border-color: var(--danger-border);
+      }
+      .badge.destr {
+        color: var(--danger);
+        border-color: var(--danger-border);
+        background: var(--danger-bg);
+      }
+      .badge.safe {
+        color: var(--success);
+        border-color: rgba(74, 222, 128, 0.3);
+      }
+      .badge.custom {
+        color: var(--info);
+        border-color: var(--info-border);
+      }
+      .seg2 {
+        display: inline-flex;
+        gap: 1px;
+        padding: 1px;
+        border-radius: var(--r-sm);
+        background: var(--bg-2);
+      }
+      .seg2 button {
+        border: 0;
+        background: none;
+        color: var(--muted);
+        font-size: 11px;
+        padding: 2px 7px;
+        border-radius: 3px;
+        cursor: pointer;
+        line-height: 16px;
+      }
+      .seg2 button[aria-pressed="true"] {
+        background: var(--bg-base);
+        color: var(--text);
+        box-shadow: 0 0 0 1px var(--border-strong);
+      }
+      .seg2 button:disabled {
+        opacity: 0.35;
+        cursor: default;
+      }
+      .seg2.custom {
+        box-shadow: 0 0 0 1px var(--info-border);
+      }
+      .depthseg {
+        align-items: center;
+      }
+      .seg2.mixed {
+        box-shadow: 0 0 0 1px var(--border-strong);
+        background: repeating-linear-gradient(135deg, var(--bg-2) 0 4px, var(--bg-1) 4px 8px);
+      }
+      .segdash {
+        color: var(--muted);
+        font-size: 12px;
+        padding: 0 4px 0 6px;
+        line-height: 16px;
+      }
+      .seg2 button.destrstop {
+        color: #e8a0a0;
+      }
+      .seg2 button.destrstop[aria-pressed="true"] {
+        color: var(--danger);
+        box-shadow: 0 0 0 1px var(--danger-border);
+      }
+      .node .hit.main.withicon {
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+      }
+      .node .col {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        min-width: 0;
+        gap: 1px;
+      }
+      .appicon {
+        width: 24px;
+        height: 24px;
+        flex: none;
+        border-radius: 5px;
+      }
+      .lab {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+      }
+      .lab .label {
+        min-width: 0;
+      }
+      .node .titlehit {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        align-self: center;
+      }
+      .node.covered .lab,
+      .node.covered .lab .label {
+        color: var(--faint);
+      }
+      .where {
+        font-size: 11px;
+        white-space: nowrap;
+      }
+      .oct {
+        width: 14px;
+        height: 14px;
+        flex: none;
+        color: var(--muted);
+      }
+      .pr {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        font-size: 11.5px;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .pr .oct {
+        width: 13px;
+        height: 13px;
+        color: currentColor;
+      }
+      .pr-open {
+        color: #3fb950;
+      }
+      .pr-merged {
+        color: #a371f7;
+      }
+      .pr-closed {
+        color: #f85149;
+      }
+      .pr-draft {
+        color: #8b949e;
+      }
+      .dirty {
+        color: var(--warning);
+        font-size: 10px;
+      }
+      .risk {
+        display: inline-flex;
+        width: 13px;
+        height: 13px;
+        flex: none;
+      }
+      .risk svg {
+        width: 100%;
+        height: 100%;
+      }
+      .risk.orange {
+        color: #f0883e;
+      }
+      .risk.red {
+        color: var(--danger);
+      }
+      .qwrap {
+        position: relative;
+        display: inline-flex;
+        flex: none;
+      }
+      .q {
+        width: 15px;
+        height: 15px;
+        border-radius: 50%;
+        border: 1px solid var(--border-strong);
+        background: none;
+        color: var(--faint);
+        font-size: 10px;
+        line-height: 13px;
+        padding: 0;
+        cursor: help;
+      }
+      .q:hover,
+      .qwrap.open .q {
+        color: var(--text);
+        border-color: var(--muted);
+      }
+      .tip {
+        display: none;
+        position: absolute;
+        top: 20px;
+        left: -10px;
+        z-index: 30;
+        width: 380px;
+        padding: 8px 10px;
+        border-radius: var(--r-md);
+        background: #202020;
+        border: 1px solid var(--border-strong);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+        font-size: 11.5px;
+        line-height: 1.4;
+        white-space: normal;
+        font-weight: 400;
+        color: var(--text);
+      }
+      .qwrap:hover .tip,
+      .q:focus-visible + .tip,
+      .qwrap.open .tip {
+        display: block;
+      }
+      .tip dl {
+        display: grid;
+        grid-template-columns: 112px minmax(0, 1fr);
+        gap: 3px 10px;
+        margin: 0;
+      }
+      .tip dt {
+        color: var(--faint);
+      }
+      .tip dd {
+        margin: 0;
+      }
+      .right .state {
+        color: var(--faint);
+        font-size: 11px;
+        margin-right: 6px;
+        font-weight: 400;
+      }
+      .node {
+        min-height: 34px;
+      }
+      .total {
+        display: grid;
+        grid-template-columns: 16px minmax(0, 1fr) auto;
+        column-gap: 8px;
+        padding: 8px 8px 0;
+        border-top: 1px solid var(--border-strong);
+        margin-top: 2px;
+        align-items: center;
+      }
+
+      /* B: depth control */
+      .depth {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        border-radius: var(--r-md);
+        background: var(--bg-1);
+      }
+      .stops {
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+      }
+      .stops::before {
+        content: "";
+        position: absolute;
+        left: 12.5%;
+        right: 12.5%;
+        top: 7px;
+        height: 2px;
+        background: var(--bg-3);
+      }
+      .stops .fill {
+        position: absolute;
+        left: 12.5%;
+        top: 7px;
+        height: 2px;
+        background: var(--text);
+        transition: width 150ms;
+      }
+      .stop {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        border: 0;
+        background: none;
+        cursor: pointer;
+        padding: 0;
+        color: var(--muted);
+      }
+      .stop .knob {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: var(--bg-base);
+        border: 2px solid var(--border-strong);
+        z-index: 1;
+      }
+      .stop[data-on="true"] .knob {
+        border-color: var(--text);
+        background: var(--text);
+      }
+      .stop[aria-pressed="true"] {
+        color: var(--text);
+      }
+      .stop[aria-pressed="true"] .knob {
+        box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.12);
+      }
+      .stop .t {
+        font-size: 11.5px;
+      }
+      .stop .s {
+        font-size: 10.5px;
+        color: var(--faint);
+        font-variant-numeric: tabular-nums;
+      }
+      .stops.custom .knob {
+        border-style: dashed;
+      }
+
+      /* asks box */
+      .asks {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin: 8px 12px 0;
+        padding: 8px 12px;
+        border-radius: var(--r-md);
+        border: 1px solid var(--warning-border);
+        background: var(--warning-bg);
+      }
+      .asks .ttl {
+        font-weight: 600;
+      }
+      .asks .opts {
+        display: flex;
+        gap: 6px;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        margin-top: 4px;
+      }
+      .asks ul {
+        margin: 2px 0 0;
+        padding-left: 16px;
+        font-size: var(--fs-s);
+        color: var(--muted);
+      }
+      .progress {
+        max-height: 260px;
+        overflow-y: auto;
+        padding: 8px 16px 0;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .step {
+        display: grid;
+        grid-template-columns: 14px minmax(0, 1fr) auto;
+        column-gap: 8px;
+        align-items: center;
+        font-size: var(--fs-s);
+      }
+
+      /* the one node component: owners → layers → leaves, with connector lines */
+      .tree {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .tree .tree {
+        margin-left: 13px;
+      }
+      .tree li {
+        position: relative;
+      }
+      .tree .tree > li {
+        padding-left: 14px;
+      }
+      .tree .tree > li::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        border-left: 1px solid var(--border-strong);
+      }
+      .tree .tree > li:last-child::before {
+        bottom: auto;
+        height: 20px;
+      }
+      .tree .tree > li::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 20px;
+        width: 10px;
+        border-top: 1px solid var(--border-strong);
+      }
+      .tree.roots > li + li {
+        border-top: 1px solid var(--border);
+      }
+      .node {
+        display: grid;
+        grid-template-columns: 12px 16px minmax(0, 1fr) auto;
+        align-items: center;
+        column-gap: 6px;
+        padding: 3px 6px;
+        min-height: 40px;
+        border-radius: var(--r-sm);
+      }
+      .node:hover {
+        background: var(--bg-1);
+      }
+      .node .main {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        min-width: 0;
+        gap: 1px;
+      }
+      .node .hit.main {
+        align-self: center;
+      }
+      .node .meta {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11px;
+        color: var(--muted);
+        min-width: 0;
+        flex-wrap: wrap;
+      }
+      .node .what {
+        color: var(--muted);
+      }
+      .node.failed {
+        background: var(--danger-bg);
+      }
+      .node.offleaf .label {
+        color: var(--faint);
+      }
+      .node.whole .label {
+        color: var(--text);
+        font-weight: 600;
+      }
+      .strongish {
+        font-weight: 600;
+      }
+      .right.sm {
+        min-width: 104px;
+      }
+      .right.sm .meter {
+        width: 104px;
+        height: 2px;
+      }
+      .right.sm .big {
+        font-size: var(--fs-s);
+      }
+      .link {
+        border: 0;
+        background: none;
+        padding: 0;
+        color: var(--info);
+        cursor: pointer;
+        font-size: inherit;
+      }
+      .link:hover {
+        text-decoration: underline;
+      }
+      .info {
+        display: grid;
+        grid-template-columns: 128px minmax(0, 1fr);
+        gap: 3px 10px;
+        margin: 0 6px 8px 40px;
+        padding: 8px 10px;
+        font-size: 11.5px;
+        border-radius: var(--r-md);
+        background: var(--bg-1);
+        border: 1px solid var(--border);
+        line-height: 1.4;
+      }
+      .info dt {
+        color: var(--faint);
+      }
+      .info dd {
+        margin: 0;
+        color: var(--text);
+      }
+      .sample {
+        font-size: 10px;
+        color: var(--faint);
+        border: 1px dashed var(--border-strong);
+        border-radius: 3px;
+        padding: 0 4px;
+        font-weight: 400;
+      }
+      .badge.pr-merged {
+        color: #c084fc;
+        border-color: rgba(192, 132, 252, 0.4);
+      }
+      .badge.pr-open {
+        color: var(--success);
+        border-color: rgba(74, 222, 128, 0.35);
+      }
+      .badge.pr-none {
+        color: var(--faint);
+      }
+      .badge.dirty {
+        color: var(--warning);
+        border-color: var(--warning-border);
+      }
+      .btn.mini {
+        height: 20px;
+        padding: 0 6px;
+        font-size: 11px;
+      }
+      .infoline {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: var(--fs-s);
+        color: var(--faint);
+        padding: 8px 6px 2px;
+        border-top: 1px solid var(--border);
+        margin-top: 4px;
+      }
+      .toast {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 8px 12px 0;
+        padding: 6px 10px;
+        border-radius: var(--r-md);
+        background: var(--bg-2);
+        border: 1px solid var(--border-strong);
+        font-size: var(--fs-s);
+      }
+      .pmodal {
+        position: absolute;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.55);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 20;
+      }
+      .pbox {
+        width: min(440px, 90%);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 14px;
+        border-radius: 8px;
+        background: var(--bg-1);
+        border: 1px solid var(--border-strong);
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      }
+      .ilist {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        border: 1px solid var(--border);
+        border-radius: var(--r-md);
+      }
+      .ilist li {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 10px;
+      }
+      .ilist li + li {
+        border-top: 1px solid var(--border);
+      }
+      .input {
+        height: 28px;
+        border-radius: var(--r-sm);
+        border: 1px solid var(--border-strong);
+        background: var(--bg-base);
+        color: var(--text);
+        padding: 0 8px;
+        font: inherit;
+        font-size: var(--fs-s);
+      }
+      .srow {
+        display: flex;
+        gap: 10px;
+        font-size: var(--fs-s);
+        padding: 6px 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .why {
+        font-size: 11px;
+        color: var(--danger);
+        padding: 0 6px 6px 40px;
+      }
+      .expansion {
+        padding: 2px 0 10px 24px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .dot.pulse {
+          animation: none;
+          outline: 1.5px solid var(--c);
+          outline-offset: 1.5px;
+        }
+        .spin {
+          animation-duration: 3s;
+        }
+      }
+
+      /* ───────── close-apps additions ───────── */
+      .wrap {
+        max-width: 780px;
+        height: auto;
+        min-height: 0;
+      }
+      .cmp {
+        font-size: var(--fs-s);
+        color: var(--muted);
+        line-height: 1.45;
+        background: var(--bg-1);
+        border: 1px solid var(--border);
+        border-radius: var(--r-md);
+        padding: 8px 10px;
+      }
+      .cmp summary {
+        cursor: pointer;
+        color: var(--text);
+        font-weight: 600;
+      }
+      .cmp table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 6px 0;
+      }
+      .cmp th,
+      .cmp td {
+        text-align: left;
+        vertical-align: top;
+        padding: 4px 6px;
+        border-top: 1px solid var(--border);
+      }
+      .cmp th {
+        color: var(--faint);
+        font-weight: 400;
+        width: 90px;
+      }
+      .cmp td b,
+      .cmp p b {
+        color: var(--text);
+        font-weight: 600;
+      }
+      .cmp p {
+        margin: 4px 0;
+      }
+      .rec {
+        color: var(--text);
+      }
+      .frame {
+        flex: none;
+        height: 860px;
+      }
+      .catrow {
+        display: grid;
+        grid-template-columns: 8px minmax(0, 1fr) auto;
+        column-gap: 10px;
+        align-items: center;
+        min-height: 36px;
+        padding: 2px 8px;
+      }
+      .catrow + .catrow {
+        box-shadow: 0 -1px 0 var(--border);
+      }
+      .catrow .lab {
+        gap: 6px;
+      }
+      .catrow .why2 {
+        font-size: 11px;
+        color: var(--faint);
+      }
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11px;
+      }
+      .lockmark {
+        display: inline-flex;
+        width: 12px;
+        height: 12px;
+        color: var(--faint);
+        flex: none;
+      }
+      .lockmark svg {
+        width: 100%;
+        height: 100%;
+      }
+
+      /* A: the asks box, grown into a list of apps */
+      .gate {
+        gap: 6px;
+        max-height: 480px;
+      }
+      .gate .applist {
+        list-style: none;
+        margin: 2px 0 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        border-radius: var(--r-md);
+        background: var(--bg-base);
+        border: 1px solid var(--border);
+        overflow-y: auto;
+        min-height: 0;
+      }
+      .app {
+        display: grid;
+        grid-template-columns: 16px 24px minmax(0, 1fr) auto 204px;
+        column-gap: 8px;
+        align-items: start;
+        padding: 6px 8px;
+      }
+      .app + .app {
+        border-top: 1px solid var(--border);
+      }
+      .app > .check,
+      .app > .appicon,
+      .app > .num,
+      .app > .status {
+        margin-top: 2px;
+      }
+      .app > .check {
+        margin-top: 4px;
+      }
+      .app .main {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        min-width: 0;
+      }
+      .app .what {
+        font-size: 11.5px;
+        color: var(--muted);
+      }
+      .app .closing {
+        font-size: 11.5px;
+        color: var(--muted);
+        display: flex;
+        gap: 4px;
+        align-items: baseline;
+      }
+      .app .closing.warn {
+        color: var(--warning);
+      }
+      .app.kept .appicon {
+        opacity: 0.45;
+      }
+      .app.kept .name,
+      .app.kept .num {
+        color: var(--faint);
+      }
+      .app .num {
+        font-size: var(--fs-s);
+        min-width: 56px;
+      }
+      .status {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
+        font-size: var(--fs-s);
+        white-space: nowrap;
+        min-height: 20px;
+      }
+      .fix {
+        grid-column: 3 / -1;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin-top: 4px;
+        padding: 6px 8px;
+        border-radius: var(--r-sm);
+        font-size: 11.5px;
+        line-height: 1.4;
+      }
+      .fix.warn {
+        background: var(--warning-bg);
+        border: 1px solid var(--warning-border);
+      }
+      .fix.bad {
+        background: var(--danger-bg);
+        border: 1px solid var(--danger-border);
+      }
+      .fix .acts {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .gate .opts {
+        align-items: center;
+      }
+      .gate .opts .say {
+        margin-right: auto;
+      }
+      .asks.left {
+        border-color: var(--border-strong);
+        background: var(--bg-2);
+      }
+      .leftlist {
+        display: grid;
+        grid-template-columns: 12px minmax(0, 1fr) auto;
+        column-gap: 8px;
+        row-gap: 2px;
+        font-size: var(--fs-s);
+        align-items: center;
+      }
+      .leftlist .who {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 4px;
+      }
+      .leftlist .who img {
+        width: 16px;
+        height: 16px;
+        border-radius: 3px;
+      }
+
+      /* the run bar (as in disk-panel) */
+      .runbar {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 8px 16px 10px;
+      }
+      .runbar .meter {
+        width: 100%;
+        height: 4px;
+      }
+
+      /* B: one stage of the run */
+      .stage {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin: 8px 12px 0;
+        max-height: 380px;
+        overflow-y: auto;
+      }
+      .grp {
+        border: 1px solid var(--border);
+        border-radius: var(--r-md);
+        background: var(--bg-base);
+      }
+      .grp.need {
+        border-color: var(--warning-border);
+      }
+      .grp > .gh {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 8px;
+        font-size: var(--fs-s);
+      }
+      .grp.need > .gh {
+        background: var(--warning-bg);
+        border-bottom: 1px solid var(--warning-border);
+        border-radius: var(--r-md) var(--r-md) 0 0;
+      }
+      .grp .gsub {
+        padding: 0 8px 6px;
+        font-size: 11.5px;
+        color: var(--muted);
+      }
+      .grp.need .gsub {
+        background: var(--warning-bg);
+        padding-top: 0;
+      }
+      .grp .app {
+        grid-template-columns: 24px minmax(0, 1fr) auto 204px;
+      }
+      .grp .app .fix {
+        grid-column: 2 / -1;
+      }
+      .steps2 {
+        padding: 4px 8px 6px;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .s2 {
+        display: grid;
+        grid-template-columns: 14px minmax(0, 1fr) auto;
+        column-gap: 8px;
+        align-items: center;
+        font-size: var(--fs-s);
+      }
+      .s2 .ring {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        border: 1.5px solid var(--border-strong);
+      }
+      .substeps {
+        grid-column: 2 / -1;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        margin-top: 3px;
+      }
+      .substeps .s2 {
+        font-size: 11.5px;
+        color: var(--muted);
+      }
+
+      /* C: a strip of icons with a detail below */
+      .strip {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin: 8px 12px 0;
+        padding: 8px 10px;
+        border-radius: var(--r-md);
+        border: 1px solid var(--warning-border);
+        background: var(--warning-bg);
+      }
+      .chips {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .chip {
+        position: relative;
+        border: 0;
+        padding: 3px;
+        border-radius: 7px;
+        background: none;
+        cursor: pointer;
+        line-height: 0;
+      }
+      .chip[aria-pressed="true"] {
+        box-shadow: 0 0 0 1.5px var(--text);
+      }
+      .chip img {
+        width: 28px;
+        height: 28px;
+        border-radius: 6px;
+      }
+      .chip.kept img {
+        opacity: 0.4;
+      }
+      .badge2 {
+        position: absolute;
+        right: -3px;
+        bottom: -3px;
+        width: 15px;
+        height: 15px;
+        border-radius: 50%;
+        background: var(--bg-1);
+        border: 1px solid var(--border-strong);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 0;
+      }
+      .badge2 .ico {
+        width: 10px;
+        height: 10px;
+      }
+      .badge2 .spin {
+        width: 9px;
+        height: 9px;
+        border-width: 1.2px;
+      }
+      .badge2.ok {
+        border-color: rgba(74, 222, 128, 0.5);
+      }
+      .badge2.warn {
+        border-color: var(--warning-border);
+      }
+      .badge2.bad {
+        border-color: var(--danger-border);
+      }
+      .badge2.note {
+        border-color: var(--warning-border);
+        color: var(--warning);
+        font-size: 9px;
+        font-weight: 700;
+        line-height: 1;
+      }
+      .detail {
+        border-radius: var(--r-md);
+        background: var(--bg-base);
+        border: 1px solid var(--border);
+      }
+      .detail .app {
+        grid-template-columns: 24px minmax(0, 1fr) auto 204px;
+      }
+      .detail .app .fix {
+        grid-column: 2 / -1;
+      }
+      .toast2 {
+        position: absolute;
+        left: 50%;
+        top: 12px;
+        transform: translateX(-50%);
+        z-index: 40;
+      }
+
+      /* The chosen variant (A, owner decision 2026-12-06): the annex and the one bottom bar */
+      .annex {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin: 8px 12px 0;
+        padding: 8px 10px 8px 12px;
+        border-radius: var(--r-md);
+        border: 1px solid var(--border);
+        border-left: 2px solid var(--warning);
+        background: var(--bg-base);
+      }
+      .annex .ttl {
+        font-weight: 600;
+      }
+      .apps2 {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        max-height: 196px;
+        overflow-y: auto;
+      }
+      .apps2 li {
+        display: grid;
+        grid-template-columns: 20px minmax(0, 1fr) 132px;
+        column-gap: 8px;
+        align-items: center;
+        height: 32px;
+      }
+      .apps2 li + li {
+        border-top: 1px solid var(--border);
+      }
+      .apps2 img {
+        width: 20px;
+        height: 20px;
+        border-radius: 4px;
+      }
+      .apps2 .suffix {
+        color: var(--faint);
+        font-size: var(--fs-s);
+      }
+      .slot {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
+        font-size: var(--fs-s);
+        white-space: nowrap;
+        height: 24px;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 16px;
+        height: 48px;
+        flex: none;
+      }
+      .bar .hint {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .bar .btn {
+        max-width: 260px;
+      }
+      .bar .btn > span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .table2 {
+        border-collapse: collapse;
+        font-size: var(--fs-s);
+        width: 100%;
+      }
+      .table2 th,
+      .table2 td {
+        text-align: left;
+        vertical-align: top;
+        padding: 4px 8px;
+        border-top: 1px solid var(--border);
+      }
+      .table2 th {
+        color: var(--muted);
+        font-weight: 500;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="toolbar">
+        <div class="line">
+          <h1>Close apps before cleaning</h1>
+          <span class="tlabel">A · chosen</span>
+        </div>
+        <div class="line">
+          <span class="tlabel">State</span>
+          <div class="pills states" id="states"></div>
+        </div>
+        <details class="cmp" open>
+          <summary>Variant A, as decided · the bottom bar's state → action table</summary>
+          <p class="rec">
+            <b>A was chosen</b> (owner decision 2026-12-06); B (a stage of the run) and C (an icon
+            strip) are dropped from this file (see git history, 1fc2ab6). Changed from the first A:
+          </p>
+          <p>
+            <b>One place for the primary action: the bottom bar.</b> The box above it (the
+            <i>annex</i>) has no option buttons and no ×. What the bar offers is a pure function of
+            the state and of what the annex shows. The one control left in the annex is each app
+            row's small <b>Close</b>: it closes that app only, never starts the cleaning, and its
+            slot then says how it went (Closing… · Closed · Waiting for you · Not allowed · Still
+            running · Didn't close) without the row moving. <b>Less text, not all yellow:</b> a
+            neutral box with a thin warning edge; a title and a list of icon + name, a short muted
+            suffix only where closing matters (Docker: containers stop). No sizes, no "what gets
+            cleaned", no "what closing does". <b>No per-app ticks</b>: Skip in the bar (clean
+            without the apps still open) says the same in one place; closing only some is the row's
+            Close.
+          </p>
+          <table class="table2" id="table"></table>
+        </details>
+      </div>
+      <div class="frame" id="frame"><div class="panel" id="panel"></div></div>
+    </div>
+    <script>
+      "use strict";
+      const ICONS = {
+        docker:
+          "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='6' width='52' height='52' rx='12' fill='%23888'/%3E%3C/svg%3E",
+        xcode:
+          "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='6' width='52' height='52' rx='12' fill='%23888'/%3E%3C/svg%3E",
+        figma:
+          "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='6' width='52' height='52' rx='12' fill='%23888'/%3E%3C/svg%3E",
+        slack:
+          "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='6' width='52' height='52' rx='12' fill='%23888'/%3E%3C/svg%3E",
+        tailscale:
+          "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='6' width='52' height='52' rx='12' fill='%23888'/%3E%3C/svg%3E",
+      };
+
+      const SVG = {
+        check:
+          '<svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+        warn: '<svg viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M8 6.5v3M8 11.3v.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
+        excl: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 4.8v3.6M8 10.8v.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
+        x: '<svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
+        lock: '<svg viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="6.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>',
+        front:
+          '<svg viewBox="0 0 16 16"><rect x="2.5" y="4.5" width="8" height="8" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M6 4.5V3a.5.5 0 0 1 .5-.5h7a.5.5 0 0 1 .5.5v7a.5.5 0 0 1-.5.5H12" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>',
+        pause:
+          '<svg viewBox="0 0 16 16"><rect x="4" y="3" width="2.5" height="10" rx=".75" fill="currentColor"/><rect x="9.5" y="3" width="2.5" height="10" rx=".75" fill="currentColor"/></svg>',
+        stop: '<svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1" fill="currentColor"/></svg>',
+        dash: '<svg viewBox="0 0 16 16"><path d="M4 8h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+        chev: '<svg viewBox="0 0 16 16"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+        chevL:
+          '<svg viewBox="0 0 16 16"><path d="M10 4L6 8l4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+      };
+
+      const ico = (n, cls = "") => `<span class="ico ${cls}">${SVG[n]}</span>`;
+      const esc = (s) =>
+        String(s).replace(
+          /[&<>"]/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
+        );
+      const human = (mb) =>
+        mb >= 1000 ? `${(mb / 1000).toFixed(mb >= 10000 ? 0 : 1)} GB` : `${Math.round(mb)} MB`;
+      const sum = (xs) => xs.reduce((a, b) => a + b, 0);
+      const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+      const names = (xs) =>
+        xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
+
+      // The apps the chosen steps need closed. `held`: what their steps free (MB); never shown per
+      // app, only in the bar's sizes. `note`: what closing does, only where it matters.
+      const APPS = [
+        {
+          id: "docker",
+          name: "Docker Desktop",
+          note: "containers stop",
+          held: 6400,
+        },
+        { id: "xcode", name: "Xcode", note: null, held: 12200 },
+        { id: "figma", name: "Figma", note: null, held: 1300 },
+        { id: "slack", name: "Slack", note: null, held: 900 },
+        { id: "tailscale", name: "Tailscale", note: null, held: 40 },
+      ];
+      // How each would go when asked to quit (prepare.ts's outcomes), and after how long.
+      const OUTCOME = {
+        docker: "closed",
+        xcode: "denied",
+        figma: "asking",
+        slack: "closed",
+        tailscale: "closed",
+      };
+      const DELAY = {
+        docker: 2600,
+        xcode: 900,
+        figma: 2000,
+        slack: 800,
+        tailscale: 1200,
+      };
+      const FREE_MB = 8360; // the chosen steps no app is in the way of
+      const ITEMS = 42;
+
+      // ───────── state ─────────
+      // flow: overview · asked · running · done. status per app: running · closing · closed ·
+      // asking · still · denied · refused. hold: an app was closed from its row, so the cleaning
+      // waits for the bar.
+      const S = {
+        flow: "overview",
+        status: {},
+        hold: false,
+        skipped: false,
+        freed: 0,
+      };
+      let timers = [];
+      const later = (ms, f) => timers.push(setTimeout(() => (f(), render()), ms));
+      const clearTimers = () => (timers.forEach(clearTimeout), (timers = []));
+
+      const STATES = [
+        ["overview", "Nothing asked"],
+        ["asked", "Apps to close"],
+        ["closing", "Closing"],
+        ["row", "One closed from its row"],
+        ["mixed", "Some did not close"],
+        ["allrows", "All closed from rows"],
+        ["running", "Cleaning"],
+        ["done", "Done"],
+      ];
+
+      function goState(st) {
+        clearTimers();
+        const set = (m) => APPS.forEach((a) => (S.status[a.id] = m[a.id] ?? "running"));
+        S.flow = { overview: "overview", running: "running", done: "done" }[st] ?? "asked";
+        S.hold = st === "row" || st === "allrows";
+        S.skipped = false;
+        S.freed = st === "done" ? 21400 : st === "running" ? 2100 : 0;
+        set({});
+        if (st === "closing")
+          set({
+            docker: "closing",
+            xcode: "closing",
+            figma: "closing",
+            slack: "closed",
+            tailscale: "closed",
+          });
+        if (st === "row") set({ slack: "closed" });
+        if (st === "mixed")
+          set({
+            docker: "closed",
+            xcode: "denied",
+            figma: "asking",
+            slack: "closed",
+            tailscale: "closed",
+          });
+        if (st === "allrows") APPS.forEach((a) => (S.status[a.id] = "closed"));
+        S.st = st;
+      }
+
+      const FAILED = ["asking", "still", "denied", "refused"];
+      const stillOpen = () => APPS.filter((a) => S.status[a.id] !== "closed");
+      const chosenMb = () => FREE_MB + sum(APPS.map((a) => a.held));
+      const withoutOpenMb = () => chosenMb() - sum(stillOpen().map((a) => a.held));
+
+      // ───────── the bar: a pure function of (state, annex) ─────────
+      // { text, primary: {label, act, busy, enabled} | null, secondary: [...] }
+      function barOf(flow, annex) {
+        const b = (label, act, extra = {}) => ({
+          label,
+          act,
+          enabled: true,
+          busy: false,
+          ...extra,
+        });
+        if (flow === "running")
+          return {
+            text: `Cleaning · freed ${human(S.freed)}`,
+            primary: null,
+            secondary: [b("Pause", "noop"), b("Stop", "noop")],
+          };
+        if (flow === "done")
+          return {
+            text: `Freed ${human(S.freed)}`,
+            primary: b("Close", "back"),
+            secondary: [b("Measure now", "noop")],
+          };
+        if (annex === null)
+          return {
+            text: `${ITEMS} items in 7 categories`,
+            primary: b(`Clean · ${human(chosenMb())}`, "clean"),
+            secondary: [b("Clear", "noop", { ghost: true })],
+          };
+        const open = annex.apps.filter((a) => a.status !== "closed");
+        const closing = open.filter((a) => a.status === "closing");
+        const untried = open.filter((a) => a.status === "running");
+        const failed = open.filter((a) => FAILED.includes(a.status));
+        const cancel = b("Cancel", "cancel", { ghost: true });
+        const skip = (label) => b(label, "skip");
+        if (closing.length > 0)
+          return {
+            text: `Closing ${plural(closing.length, "app")}…`,
+            primary: b(`Close ${plural(open.length, "app")} and clean`, "noop", {
+              busy: true,
+              enabled: false,
+            }),
+            secondary: [cancel],
+          };
+        if (open.length === 0)
+          return {
+            text: "Every app is closed",
+            primary: b(`Clean · ${human(chosenMb())}`, "go"),
+            secondary: [cancel],
+          };
+        if (untried.length > 0)
+          return {
+            text: `Waiting for your answer · ${ITEMS} items`,
+            primary: b(
+              `Close ${plural(open.length, "app")} and clean · ${human(chosenMb())}`,
+              "closeall",
+            ),
+            secondary: [cancel, skip(`Clean without them · ${human(withoutOpenMb())}`)],
+          };
+        return {
+          text: `${names(failed.map((a) => a.name))} did not close`,
+          primary: b(
+            `Clean without ${failed.map((a) => a.name).join(", ")} · ${human(withoutOpenMb())}`,
+            "skip",
+          ),
+          secondary: [cancel, b("Try again", "closeall")],
+        };
+      }
+
+      // ───────── actions ─────────
+      function closeApps(ids) {
+        ids.forEach((id) => {
+          S.status[id] = "closing"; // optimistic: the row says it at once
+          later(DELAY[id], () => {
+            S.status[id] = OUTCOME[id];
+            settle();
+          });
+        });
+      }
+      function settle() {
+        if (S.flow !== "asked") return;
+        if (APPS.some((a) => S.status[a.id] === "closing")) return;
+        if (stillOpen().length === 0 && !S.hold) startRun();
+      }
+      function startRun() {
+        S.flow = "running";
+        S.st = "running";
+        S.freed = 600;
+        later(1800, () => {
+          S.freed = S.skipped ? withoutOpenMb() : chosenMb();
+          S.flow = "done";
+          S.st = "done";
+        });
+      }
+      const ACTS = {
+        clean: () => {
+          S.flow = "asked";
+          S.st = "asked";
+        },
+        closeall: () => {
+          S.hold = false;
+          // Try again: an app that did not close is asked again (the outcome said what to do first).
+          OUTCOME.xcode =
+            OUTCOME.xcode === "denied" && S.status.xcode === "denied" ? "denied" : OUTCOME.xcode;
+          OUTCOME.figma = S.status.figma === "asking" ? "closed" : OUTCOME.figma;
+          closeApps(stillOpen().map((a) => a.id));
+        },
+        skip: () => {
+          S.skipped = true;
+          startRun();
+        },
+        go: () => startRun(),
+        cancel: () => goState("overview"),
+        back: () => goState("overview"),
+        noop: () => {},
+      };
+
+      // ───────── pieces ─────────
+      const WORDS = {
+        closing: ["muted", '<span class="spin"></span>', "Closing…", null],
+        closed: ["muted", ico("check", "success"), "Closed", null],
+        asking: [
+          "warning",
+          ico("warn", "warning"),
+          "Waiting for you",
+          "It shows a dialog (unsaved work?): answer it there",
+        ],
+        still: [
+          "warning",
+          ico("warn", "warning"),
+          "Still running",
+          "It said yes but is still running: it may be finishing",
+        ],
+        denied: [
+          "danger",
+          ico("excl", "danger"),
+          "Not allowed",
+          "Allow OpenCode in System Settings › Privacy & Security › Automation, or quit it yourself",
+        ],
+        refused: ["danger", ico("excl", "danger"), "Didn't close", "Quit it from its menu"],
+      };
+      function slot(a) {
+        const s = a.status;
+        if (s === "running")
+          return `<span class="slot"><button class="btn mini" data-act="closeone" data-id="${a.id}" aria-label="Close ${esc(a.name)}">Close</button></span>`;
+        const [tone, icon, words, why] = WORDS[s];
+        return `<span class="slot ${tone}" ${why ? `title="${esc(why)}"` : ""}>${icon}${words}</span>`;
+      }
+      function annexOf() {
+        if (S.flow !== "asked") return null;
+        return { apps: APPS.map((a) => ({ ...a, status: S.status[a.id] })) };
+      }
+      function annexView(annex) {
+        if (annex === null) return "";
+        return `<section class="annex" aria-label="Asked of you">
+          <div class="line">${ico("warn", "warning")}<span class="ttl grow">Close these apps to clean them</span></div>
+          <ul class="apps2">${annex.apps
+            .map(
+              (a) =>
+                `<li><img src="${ICONS[a.id]}" alt="" /><span class="label"><span>${esc(a.name)}</span>${a.note ? `<span class="suffix"> · ${esc(a.note)}</span>` : ""}</span>${slot(a)}</li>`,
+            )
+            .join("")}</ul></section>`;
+      }
+      function barView(bar) {
+        const btn = (x, primary) =>
+          `<button class="btn ${primary ? "contrast" : x.ghost ? "ghost" : ""}" data-act="${x.act}" ${x.enabled ? "" : "disabled"} title="${esc(x.label)}">${x.busy ? '<span class="spin"></span>' : ""}<span>${esc(x.label)}</span></button>`;
+        return `<footer class="bar">${S.flow === "running" ? '<span class="spin"></span>' : ""}<span class="hint small muted">${esc(bar.text)}</span>${bar.secondary.map((x) => btn(x, false)).join("")}${bar.primary ? btn(bar.primary, true) : ""}</footer>`;
+      }
+
+      // The table: every state of this prototype, what the bar offers.
+      function table() {
+        const save = JSON.stringify(S);
+        const rows = STATES.map(([k, l]) => {
+          goState(k);
+          const bar = barOf(S.flow, annexOf());
+          return `<tr><th>${esc(l)}</th><td>${esc(bar.text)}</td><td><b>${bar.primary ? esc(bar.primary.label) + (bar.primary.enabled ? "" : " (busy)") : "—"}</b></td><td>${esc(bar.secondary.map((x) => x.label).join(" · ") || "—")}</td></tr>`;
+        }).join("");
+        Object.assign(S, JSON.parse(save));
+        clearTimers();
+        return `<tr><th>State</th><th>Bar text</th><th>Primary</th><th>Secondary</th></tr>${rows}`;
+      }
+
+      function catRows() {
+        const CATS = [
+          ["Apps", "#3b82f6", 2240],
+          ["Developer tools & Xcode", "#60a5fa", 12200],
+          ["Containers & VMs", "#0ea5c6", 7400],
+          ["Package managers", "#22c55e", 3100],
+          ["Homebrew", "#fdba74", 1400],
+          ["Developer tool data", "#93c5fd", 2000],
+          ["Downloads", "#86efac", 860],
+        ];
+        return CATS.map(
+          ([label, c, mb]) => `<div class="catrow"><span class="dot" style="--c:${c}"></span>
+            <span class="lab label">${esc(label)}</span><span class="num small strong">${human(mb)}</span></div>`,
+        ).join("");
+      }
+
+      function render() {
+        document.getElementById("states").innerHTML = STATES.map(
+          ([k, l]) => `<button aria-selected="${S.st === k}" data-st="${k}">${l}</button>`,
+        ).join("");
+        const head = `<div class="head"><div class="line"><span class="strong">Disk</span><span class="grow small muted">Measured 3 h ago</span><button class="btn ghost">Measure</button></div>
+          <span class="small muted num">71.2 GB free of 494 GB</span></div>`;
+        const annex = annexOf();
+        document.getElementById("panel").innerHTML =
+          head +
+          `<div class="body"><div class="list">${catRows()}</div></div>` +
+          `<div class="dock">${annexView(annex)}${barView(barOf(S.flow, annex))}</div>`;
+      }
+
+      document.addEventListener("click", (e) => {
+        const t = e.target.closest("button");
+        if (!t) return;
+        if (t.dataset.st) {
+          goState(t.dataset.st);
+          return render();
+        }
+        if (t.dataset.act === "closeone") {
+          S.hold = true; // a row's Close never starts the cleaning
+          closeApps([t.dataset.id]);
+          return render();
+        }
+        const act = ACTS[t.dataset.act];
+        if (!act) return;
+        act();
+        render();
+      });
+
+      document.getElementById("table").innerHTML = table();
+      goState(
+        STATES.some(([k]) => k === location.hash.slice(1)) ? location.hash.slice(1) : "overview",
+      );
+      render();
+      window.addEventListener("hashchange", () => {
+        goState(location.hash.slice(1));
+        render();
+      });
+    </script>
+  </body>
+</html>

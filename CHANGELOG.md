@@ -1,0 +1,34 @@
+# Changelog
+
+One version for the CLI and the OpenCode plugin. [SemVer](https://semver.org): `0.x` while alpha, and an alpha may
+change the config, the database or the commands without a migration. Newest first. From 0.1.0-alpha.1 on, the
+sections are written by [changesets](https://github.com/changesets/changesets) from `.changeset/*.md` (RELEASING.md).
+
+## 0.1.0-alpha.0
+
+The first public alpha: one npm package, `oclean`, holding the CLI and the plugin.
+
+- **Package.** `"plugins": ["oclean"]` in OpenCode's global config installs the plugin and its CLI; `npx oclean` or
+  `npm install -g oclean` gives the `oclean` command. The package ships JavaScript bundles (`dist/`), the database
+  migrations and the agent skill; it needs Node 24 or later. The config of an installed package lives in
+  `~/.config/oclean/config.json`; a checkout keeps reading its own `config.json`.
+- **Versioning.** The CLI and the plugin report one version; a plugin pointed at a CLI of another oclean version
+  refuses to start, naming both.
+
+What the alpha holds, from its history (2026-11-27 to 2026-12-05):
+
+- **Engine.** Runs, steps and consent over a SQLite store (Effect v4, drizzle migrations); a session per run; a
+  newer run supersedes an older one's waiting steps, so old approvals never act; Destructive steps need their own
+  confirmation; removals go to the Trash where they can.
+- **Drivers.** Repositories (idle repositories archived with zstd before their original is proposed for the Trash,
+  stale worktrees, merged pull requests' branches, build products with evidence rules, extensible from the config),
+  apps and their `~/Library` leftovers, Homebrew, package managers, toolchains and runtimes, containers and VMs,
+  Xcode and simulators, local AI models, cloud folders (evicting to the cloud), Downloads, and an unclaimed
+  residual. Cache knowledge and protection lists ported from Mole (see NOTICE).
+- **Measuring.** What the disk holds by category, project and item, cached per folder, with an estimate of how long
+  a measurement takes.
+- **OpenCode plugin.** The Disk panel (measure, pick per category or item, clean, answer what is in the way), a
+  settings page and setup, a review of a run's steps in its session, `/cleanup`, a daily schedule, and the agent
+  skill that walks the owner through consent.
+- **Preparing apps.** Apps a step needs closed are asked about together and closed through their profile; the app
+  the panel runs in is never asked to quit.

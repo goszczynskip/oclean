@@ -1,0 +1,38 @@
+oclean (formerly mac-cleanup)
+Copyright the oclean authors. Licensed under the GNU General Public
+License, version 3 only (see LICENSE).
+
+Third-party knowledge
+---------------------
+
+Parts of the cleanup knowledge in this program (paths where tools and apps
+keep regenerable data, the guards checked before removing them, protection
+lists, and the semantics of how each kind of data comes back) are derived
+from Mole:
+
+  Mole — https://github.com/tw93/Mole
+  © tw93 and contributors
+  Licensed under the GNU General Public License, version 3.
+
+Ported to TypeScript and modified for this program, 2026-12. Mole itself is
+not used, bundled or required. Files carrying ported knowledge say so in
+their header:
+
+  src/engine/rules/pathRules.ts   path rules (lib/clean/*.sh)
+  src/engine/rules/packageManagers.ts, devToolData.ts, homebrew.ts,
+  appleData.ts, system.ts         per-driver path and item rules
+                                  (lib/clean/dev.sh, app_caches.sh, brew.sh,
+                                  user.sh, system.sh)
+  src/engine/drivers/devToolData/agents.ts, editors.ts
+                                  versioned AI-agent retention, obsolete
+                                  editor extensions (lib/clean/dev.sh,
+                                  lib/clean/app_caches.sh)
+  src/engine/protection.ts        critical roots and protection lists
+                                  (lib/core/file_ops.sh, lib/clean/apps.sh,
+                                  lib/core/app_protection_data.sh)
+  src/engine/guard.ts             the guard model (lib/core/file_ops.sh,
+                                  lib/core/base.sh)
+  src/engine/rules/repos.ts       project artifacts, indicators, recency and
+                                  agents' worktree folders
+                                  (lib/clean/purge_shared.sh,
+                                  lib/clean/project.sh)

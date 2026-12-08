@@ -1,0 +1,4 @@
+#!/bin/sh
+# The cleanup command: runs src/main.ts with Node (24 or later), from wherever
+# this file is linked.
+exec node "$(dirname "$(realpath "$0")")/../src/main.ts" "$@"

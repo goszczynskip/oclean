@@ -1,0 +1,43 @@
+{
+  "devices" : {
+    "com.apple.CoreSimulator.SimRuntime.iOS-26-2" : [
+      {
+        "dataPath" : "\/Users\/test\/Library\/Developer\/CoreSimulator\/Devices\/AAAAAAAA-0000-4000-8000-000000000001\/data",
+        "dataPathSize" : 4208697344,
+        "logPath" : "\/Users\/test\/Library\/Logs\/CoreSimulator\/AAAAAAAA-0000-4000-8000-000000000001",
+        "udid" : "AAAAAAAA-0000-4000-8000-000000000001",
+        "lastUsedAt" : "2026-11-30T18:10:08Z",
+        "isAvailable" : true,
+        "logPathSize" : 507904,
+        "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+        "state" : "Booted",
+        "name" : "iPhone 17 Pro"
+      },
+      {
+        "dataPath" : "\/Users\/test\/Library\/Developer\/CoreSimulator\/Devices\/AAAAAAAA-0000-4000-8000-000000000002\/data",
+        "dataPathSize" : 18337792,
+        "logPath" : "\/Users\/test\/Library\/Logs\/CoreSimulator\/AAAAAAAA-0000-4000-8000-000000000002",
+        "udid" : "AAAAAAAA-0000-4000-8000-000000000002",
+        "isAvailable" : true,
+        "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max",
+        "state" : "Shutdown",
+        "name" : "iPhone 17 Pro Max"
+      }
+    ],
+    "com.apple.CoreSimulator.SimRuntime.iOS-17-5" : [
+      {
+        "dataPath" : "\/Users\/test\/Library\/Developer\/CoreSimulator\/Devices\/AAAAAAAA-0000-4000-8000-000000000003\/data",
+        "dataPathSize" : 1049858048,
+        "logPath" : "\/Users\/test\/Library\/Logs\/CoreSimulator\/AAAAAAAA-0000-4000-8000-000000000003",
+        "udid" : "AAAAAAAA-0000-4000-8000-000000000003",
+        "lastUsedAt" : "2025-03-01T10:00:00Z",
+        "availabilityError" : "runtime profile not found using \"System\" match policy",
+        "isAvailable" : false,
+        "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.iPhone-15",
+        "state" : "Shutdown",
+        "name" : "iPhone 15"
+      }
+    ],
+    "com.apple.CoreSimulator.SimRuntime.watchOS-26-2" : [ ]
+  }
+}

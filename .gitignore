@@ -1,0 +1,15 @@
+node_modules/
+.bin/
+dist/
+__pycache__/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+# A checkout's own config (config.example.json is the shared one); /: not .changeset/config.json.
+/config.json
+e2e/artifacts/
+*.log
+logs/
+*.tgz
+.DS_Store

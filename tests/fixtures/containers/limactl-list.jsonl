@@ -1,0 +1,2 @@
+{"name":"dev","hostname":"lima-dev","status":"Running","dir":"/Users/test/.lima/dev","vmType":"vz","arch":"aarch64","cpuType":"","cpus":4,"memory":4294967296,"disk":107374182400}
+{"name":"k8s","hostname":"lima-k8s","status":"Stopped","dir":"/Users/test/.lima/k8s","vmType":"vz","arch":"aarch64","cpuType":"","cpus":4,"memory":4294967296,"disk":107374182400}

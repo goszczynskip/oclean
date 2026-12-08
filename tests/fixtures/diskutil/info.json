@@ -1,0 +1,10 @@
+{
+  "APFSContainerReference": "disk3",
+  "APFSContainerSize": 494384795648,
+  "APFSContainerFree": 53251792896,
+  "DeviceIdentifier": "disk3s1s1",
+  "MountPoint": "/",
+  "VolumeName": "Macintosh HD",
+  "FilesystemType": "apfs",
+  "TotalSize": 494384795648
+}
