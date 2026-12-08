@@ -4,6 +4,12 @@ One version for the CLI and the OpenCode plugin. [SemVer](https://semver.org): `
 change the config, the database or the commands without a migration. Newest first. From 0.1.0-alpha.1 on, the
 sections are written by [changesets](https://github.com/changesets/changesets) from `.changeset/*.md` (RELEASING.md).
 
+## 0.1.0-alpha.1
+
+### Patch Changes
+
+- 6a3a024: **Closing apps before a cleanup.** The box over the Disk panel's bottom bar lists the apps to close (icon, name, a few words where closing matters: Docker's containers stop) with a status each and its own Close; the bottom bar is the one place for the primary action (Close N apps and clean, Clean without …, Try again, Pause/Stop, Close), and keeps its height in every state.
+
 ## 0.1.0-alpha.0
 
 The first public alpha: one npm package, `oclean`, holding the CLI and the plugin.
