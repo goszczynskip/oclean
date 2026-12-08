@@ -7,9 +7,9 @@
 #   publish with npm trusted publishing (OIDC; the first one only with a one-day NPM_TOKEN) and
 #   provenance, then the tag v<version> and its GitHub release.
 # Only `publish` can mint an npm token (id-token: write). npm's trusted publisher names this
-# file: keep the name release.yml. `publish` runs on a GitHub-hosted Mac (it runs pnpm check; trusted
-# publishing and provenance need a GitHub-hosted runner); `select` and `version` only run changesets,
-# on Linux, which waits less for a runner.
+# file: keep the name release.yml. Every job runs on GitHub-hosted Linux: trusted publishing and
+# provenance need a GitHub-hosted runner, and macOS runners are sometimes not given at all. The
+# macOS-only tests run in macos.yml (daily) and on the maintainer's Mac before a release.
 name: release
 
 on:
@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   select:
-    runs-on: ubuntu-latest # only changesets reads the tree: no test runs here
+    runs-on: ubuntu-latest
     outputs:
       mode: ${{ steps.mode.outputs.mode }}
     steps:
@@ -40,7 +40,7 @@ jobs:
   version:
     needs: select
     if: needs.select.outputs.mode == 'version'
-    runs-on: ubuntu-latest # only changesets reads the tree: no test runs here
+    runs-on: ubuntu-latest
     permissions:
       contents: write # the version commit on its branch
       pull-requests: write # the "Version Packages" pull request
@@ -61,7 +61,7 @@ jobs:
   publish:
     needs: select
     if: needs.select.outputs.mode == 'publish'
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     permissions:
       contents: write # the tag and the GitHub release
       id-token: write # npm trusted publishing and provenance
@@ -74,7 +74,8 @@ jobs:
           node-version-file: .nvmrc
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
-      - run: brew install zstd
+      # GNU tar's --zstd runs zstd; the runner image has it, this says so if it ever does not.
+      - run: command -v zstd || { sudo apt-get update && sudo apt-get install -y zstd; }
       # Moving `latest` with OIDC (scripts/release.ts) needs npm 11.21+; the runner's cached
       # Node 24 may bundle an older one.
       - run: npm install -g npm@11.21.3

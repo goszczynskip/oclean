@@ -11,6 +11,7 @@ import { Effect, Exit, Layer } from "effect";
 import { afterAll, describe, test } from "vitest";
 import { Store } from "../src/store/Store.ts";
 import { Lock } from "../src/system/Lock.ts";
+import { macOnly } from "./support/macOnly.ts";
 
 const root = mkdtempSync(join(tmpdir(), "oclean-scoped-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -54,14 +55,17 @@ describe("scoped resources", () => {
     assert.deepEqual(after, { wal: false, shm: false });
   });
 
-  test("the lock is held for its scope and free after it", async () => {
-    const lockFile = join(root, "state/cleanup.lock");
-    const program = Effect.gen(function* () {
-      const lock = yield* Lock;
-      const during = yield* Effect.scoped(Effect.andThen(lock.acquire, lock.isHeld));
-      return { during, after: yield* lock.isHeld };
-    });
-    const seen = await Effect.runPromise(Effect.provide(program, Lock.layer(lockFile)));
-    assert.deepEqual(seen, { during: true, after: false });
-  });
+  macOnly("the lock is open(2)'s O_EXLOCK, which Linux does not have")(
+    "the lock is held for its scope and free after it",
+    async () => {
+      const lockFile = join(root, "state/cleanup.lock");
+      const program = Effect.gen(function* () {
+        const lock = yield* Lock;
+        const during = yield* Effect.scoped(Effect.andThen(lock.acquire, lock.isHeld));
+        return { during, after: yield* lock.isHeld };
+      });
+      const seen = await Effect.runPromise(Effect.provide(program, Lock.layer(lockFile)));
+      assert.deepEqual(seen, { during: true, after: false });
+    },
+  );
 });

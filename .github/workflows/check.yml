@@ -1,4 +1,6 @@
-# pnpm check on macOS for every push and pull request, and the package npm would publish.
+# pnpm check for every push and pull request, and the package npm would publish, on Linux: the
+# tests that need macOS itself (tests/support/macOnly.ts; tests/platform-skips.test.ts names them)
+# are skipped here and run in macos.yml (daily, best effort) and in a Mac's own `pnpm check`.
 # pnpm e2e is not here: it drives the real OpenCode Desktop app in a window, which a CI runner
 # has neither installed nor shown; run it locally (CONTRIBUTING.md).
 name: check
@@ -13,7 +15,7 @@ permissions:
 
 jobs:
   check:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -21,7 +23,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - run: brew install zstd
+      # GNU tar's --zstd runs zstd; the runner image has it, this says so if it ever does not.
+      - run: command -v zstd || { sudo apt-get update && sudo apt-get install -y zstd; }
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - name: The package npm would publish
