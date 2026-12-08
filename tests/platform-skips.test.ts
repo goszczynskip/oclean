@@ -17,6 +17,11 @@ const MAC_ONLY: ReadonlyArray<readonly [string, string]> = [
     "xattr writes com.apple.quarantine and Spotlight's mdls reads the dates",
   ],
   ["tests/measure-graph.test.ts", "plutil decodes the plist"],
+  [
+    "tests/store-open-concurrent.test.ts",
+    "setting aside holds the folder with open(2)'s O_EXLOCK, which Linux does not have",
+  ],
+  ["tests/store-scoped.test.ts", "the lock is open(2)'s O_EXLOCK, which Linux does not have"],
   ["tests/system.test.ts", "the lock is open(2)'s O_EXLOCK, which Linux does not have"],
 ];
 
