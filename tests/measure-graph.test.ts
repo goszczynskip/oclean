@@ -14,7 +14,6 @@ import { AbsolutePath, Bytes, EpochSeconds } from "../src/domain/primitives.ts";
 import { ActionId, ActionKind, DriverId, NodeId, OwnerKey } from "../src/engine/ids.ts";
 import { Store } from "../src/store/Store.ts";
 import { platformUuidOf } from "../src/system/Machine.ts";
-import { macOnly } from "./support/macOnly.ts";
 import { inStore } from "./support/store.ts";
 
 const path = (text: string) => AbsolutePath.make(text);
@@ -211,8 +210,9 @@ test("an action's class is derived as it is read, never stored", () => {
   assert.equal(itemActionOf(action({ ...remote, facts: null })).safety, "Destructive");
 });
 
-macOnly("plutil decodes the plist")(
+test(
   "the machine's id is its IOPlatformUUID, decoded from what ioreg prints",
+  { skip: process.platform !== "darwin" },
   async () => {
     const plist = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

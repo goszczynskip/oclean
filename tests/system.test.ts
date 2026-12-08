@@ -17,7 +17,6 @@ import { Disk } from "../src/system/Disk.ts";
 import { Git } from "../src/system/Git.ts";
 import { Lock } from "../src/system/Lock.ts";
 import { makeRepo, sh } from "./support/git.ts";
-import { macOnly } from "./support/macOnly.ts";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "mac-cleanup-")));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -128,18 +127,15 @@ const whileHeld = Effect.scoped(
 );
 
 describe("lock", () => {
-  macOnly("the lock is open(2)'s O_EXLOCK, which Linux does not have")(
-    "a second holder is refused until the first one lets go",
-    async () => {
-      const program = Effect.gen(function* () {
-        const during = yield* whileHeld;
-        return { ...during, after: yield* tryAcquire, heldAfter: yield* isHeld };
-      });
-      const result = await Effect.runPromise(Effect.provide(program, Lock.layer(lockFile)));
-      assert.ok(Exit.isFailure(result.refused));
-      assert.equal(result.seen, true);
-      assert.ok(Exit.isSuccess(result.after));
-      assert.equal(result.heldAfter, false);
-    },
-  );
+  test("a second holder is refused until the first one lets go", async () => {
+    const program = Effect.gen(function* () {
+      const during = yield* whileHeld;
+      return { ...during, after: yield* tryAcquire, heldAfter: yield* isHeld };
+    });
+    const result = await Effect.runPromise(Effect.provide(program, Lock.layer(lockFile)));
+    assert.ok(Exit.isFailure(result.refused));
+    assert.equal(result.seen, true);
+    assert.ok(Exit.isSuccess(result.after));
+    assert.equal(result.heldAfter, false);
+  });
 });

@@ -17,10 +17,6 @@ pnpm format  # oxfmt
 the app isolated under a temporary folder; run it for any change to the panel or the plugin's loading, and look at
 the screenshots in `e2e/artifacts/<scenario>/`. It needs a Mac with a screen, so CI does not run it.
 
-CI (`check.yml`) runs `pnpm check` on Linux. A test that needs macOS itself (a real Apple tool, a macOS kernel
-behaviour) is written `macOnly(why)("…", …)` (`tests/support/macOnly.ts`) and added to `tests/platform-skips.test.ts`:
-it is skipped on Linux and runs in your `pnpm check` on a Mac. A test of logic gets a fixture or a double instead.
-
 ## Rules
 
 [AGENTS.md](AGENTS.md) holds the rules no check enforces; they apply to people as much as to agents. In short:

@@ -7,9 +7,8 @@
 #   publish with npm trusted publishing (OIDC; the first one only with a one-day NPM_TOKEN) and
 #   provenance, then the tag v<version> and its GitHub release.
 # Only `publish` can mint an npm token (id-token: write). npm's trusted publisher names this
-# file: keep the name release.yml. Every job runs on GitHub-hosted Linux (owner decision
-# 2026-12-08): trusted publishing and provenance need a GitHub-hosted runner, and the package,
-# macOS-only to install, builds the same dist/ anywhere (evict.swift is copied, not compiled).
+# file: keep the name release.yml. Every job runs on a GitHub-hosted Mac: trusted
+# publishing and provenance need a GitHub-hosted runner, and they cost nothing for a public repository.
 name: release
 
 on:
@@ -23,7 +22,7 @@ permissions:
 
 jobs:
   select:
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     outputs:
       mode: ${{ steps.mode.outputs.mode }}
     steps:
@@ -40,7 +39,7 @@ jobs:
   version:
     needs: select
     if: needs.select.outputs.mode == 'version'
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     permissions:
       contents: write # the version commit on its branch
       pull-requests: write # the "Version Packages" pull request
@@ -61,7 +60,7 @@ jobs:
   publish:
     needs: select
     if: needs.select.outputs.mode == 'publish'
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     permissions:
       contents: write # the tag and the GitHub release
       id-token: write # npm trusted publishing and provenance
@@ -74,8 +73,7 @@ jobs:
           node-version-file: .nvmrc
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
-      # GNU tar's --zstd runs zstd; the runner image has it, this says so if it ever does not.
-      - run: command -v zstd || { sudo apt-get update && sudo apt-get install -y zstd; }
+      - run: brew install zstd
       # Moving `latest` with OIDC (scripts/release.ts) needs npm 11.21+; the runner's cached
       # Node 24 may bundle an older one.
       - run: npm install -g npm@11.21.3

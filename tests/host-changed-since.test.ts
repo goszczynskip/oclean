@@ -6,7 +6,6 @@
 // ambiguity becomes one seam). Limits: the live filesystem cannot backdate ctime, so "unchanged"
 // is shown with a time after now.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, rename, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,7 +15,7 @@ import { AbsolutePath, EpochSeconds } from "../src/domain/primitives.ts";
 import { Host } from "../src/engine/host.ts";
 import { newestChange, newestChangeOrMove, newestFolderChange } from "../src/engine/newest.ts";
 import { lastUses } from "../src/engine/drivers/shared/lastUsed.ts";
-import { macOnly } from "./support/macOnly.ts";
+import { execFileSync } from "node:child_process";
 
 let root = "";
 const LONG_AGO = new Date("2001-01-01T00:00:00Z");
@@ -80,24 +79,21 @@ describe("law C1: changed since", () => {
 // Law C2 (owner report 2026-12-05, run 1 steps 146–152): a plain file carrying what a browser
 // puts on a download (com.apple.quarantine) is told: its last use and whether it changed.
 describe("law C2: a downloaded file is told", () => {
-  macOnly("xattr writes com.apple.quarantine and Spotlight's mdls reads the dates")(
-    "files with com.apple.quarantine have a last use and a change time",
-    async () => {
-      const names = ["Archive.zip", "Hex.dmg", "RWS 23-11-2025 18-14-28.zip"];
-      const paths = names.map((name) => AbsolutePath.make(join(root, name)));
-      for (const path of paths) {
-        await writeFile(path, "x");
-        await utimes(path, LONG_AGO, LONG_AGO);
-        execFileSync("xattr", ["-w", "com.apple.quarantine", "0083;6560a2f1;Safari;", path]);
-      }
-      const uses = await Effect.runPromise(lastUses(paths).pipe(Effect.provide(Host.live)));
-      assert.deepEqual(
-        paths.filter((path) => !uses.has(path)),
-        [],
-      );
-      for (const path of paths) assert.equal(await changedSince(path, nowSeconds() + 3600), false);
-    },
-  );
+  test("files with com.apple.quarantine have a last use and a change time", async () => {
+    const names = ["Archive.zip", "Hex.dmg", "RWS 23-11-2025 18-14-28.zip"];
+    const paths = names.map((name) => AbsolutePath.make(join(root, name)));
+    for (const path of paths) {
+      await writeFile(path, "x");
+      await utimes(path, LONG_AGO, LONG_AGO);
+      execFileSync("xattr", ["-w", "com.apple.quarantine", "0083;6560a2f1;Safari;", path]);
+    }
+    const uses = await Effect.runPromise(lastUses(paths).pipe(Effect.provide(Host.live)));
+    assert.deepEqual(
+      paths.filter((path) => !uses.has(path)),
+      [],
+    );
+    for (const path of paths) assert.equal(await changedSince(path, nowSeconds() + 3600), false);
+  });
 });
 
 // Law C3 (owner report 2026-12-05, run 1 steps 153 and 161: Endel's containers of 2024, "changed

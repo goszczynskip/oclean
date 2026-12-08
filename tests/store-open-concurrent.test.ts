@@ -11,7 +11,6 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { afterAll, describe, test } from "vitest";
-import { macOnly } from "./support/macOnly.ts";
 import Database from "better-sqlite3";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 
@@ -125,11 +124,7 @@ describe("processes opening one database together", () => {
     },
   );
 
-  // Setting aside runs under folderLock.ts, the folder's O_EXLOCK; the two cases above need only
-  // SQLite's own lock, which holds everywhere.
-  macOnly("setting aside holds the folder with open(2)'s O_EXLOCK, which Linux does not have").each(
-    rounds,
-  )(
+  test.each(rounds)(
     "a database of another history: all open the fresh one, set aside once (round %i)",
     async () => {
       const { folder, file } = freshFolder();

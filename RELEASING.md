@@ -15,10 +15,8 @@ write the version and `CHANGELOG.md`.
    `changeset version`, which sets the version and writes the changelog's section from the changesets.
 3. Review that pull request. GitHub does not start `check.yml` for a pull request the workflow's own token opened:
    run `pnpm check` and `pnpm e2e` (the `package` scenario installs the packed tarball into the real app) on its
-   branch, or close and reopen it to start the checks. CI runs on Linux and skips the tests that need macOS
-   (`tests/platform-skips.test.ts` lists them): a Mac's `pnpm check` runs them, or start `check.yml` by hand
-   (Actions → check → Run workflow) for its `macos` job.
-4. Merge it. The workflow's `publish` job (on GitHub-hosted Linux) runs `pnpm check`, then `pnpm release`
+   branch, or close and reopen it to start the checks. CI runs on macOS, every test included.
+4. Merge it. The workflow's `publish` job (on a GitHub-hosted Mac) runs `pnpm check`, then `pnpm release`
    (`scripts/release.ts`): `changeset publish`, i.e. `pnpm publish` with npm trusted publishing (OIDC; the first
    version only with a one-day token, below) and a provenance statement, then the tag `v<version>` and its GitHub
    release; then, for a version this run published, `npm dist-tag add oclean@<version> latest` unless `latest`

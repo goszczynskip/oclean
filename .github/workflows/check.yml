@@ -1,8 +1,4 @@
-# pnpm check for every push and pull request, and the package npm would publish, on Linux
-# (owner decision 2026-12-08: GitHub's macOS minutes ran out). The tests that need macOS itself
-# (tests/support/macOnly.ts; tests/platform-skips.test.ts names and counts them) are skipped
-# there and run in a Mac's `pnpm check`: locally, or here with `macos`, started by hand
-# (Actions → check → Run workflow) before a release.
+# pnpm check on macOS for every push and pull request, and the package npm would publish.
 # pnpm e2e is not here: it drives the real OpenCode Desktop app in a window, which a CI runner
 # has neither installed nor shown; run it locally (CONTRIBUTING.md).
 name: check
@@ -11,31 +7,12 @@ on:
   push:
     branches: [main]
   pull_request:
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      # GNU tar's --zstd runs zstd; the runner image has it, this says so if it ever does not.
-      - run: command -v zstd || { sudo apt-get update && sudo apt-get install -y zstd; }
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm check
-      - name: The package npm would publish
-        run: npm pack --dry-run
-
-  # The whole check on a Mac, the macOS-only tests too: by hand only, never on push or pull request.
-  macos:
-    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
