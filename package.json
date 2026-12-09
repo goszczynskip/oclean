@@ -1,6 +1,6 @@
 {
   "name": "@goszczu/oclean",
-  "version": "0.1.0-alpha.2",
+  "version": "0.1.0-alpha.3",
   "description": "Alpha: a consent-first disk cleanup for macOS developers (idle repos, worktrees, unused apps, caches), as a CLI and an OpenCode Desktop plugin",
   "keywords": [
     "cleanup",
